@@ -1,0 +1,28 @@
+{
+  "apk": {
+    "code": 1,
+    "name": "1.0",
+    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/Zelda-Arena.apk",
+    "size": "9,6 MB",
+    "force": false,
+    "notes": [
+      "Ra mắt ZELDA ARENA 1.0 với 32 Thẻ Tướng Chibi 3D Tràn Khung",
+      "16 Trang Bị MOBA, 6 Khu Vực Đi Săn, Tế Đàn Lõi Rồng & PvP Quất Đê",
+      "Hỗ trợ tự động kiểm tra & tải ngầm bản cập nhật ngay trên nền game"
+    ],
+    "date": "2026-12-12"
+  },
+  "web": {
+    "version": "1.0.0",
+    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.0.0.zip",
+    "minApk": 1,
+    "checksum": "ae1bf19bfc870b296aa198b89905c40e9c17b0cb250be191aa376530fad53d1e",
+    "notes": [
+      "Ra mắt ZELDA ARENA 1.0 với 32 Thẻ Tướng Chibi 3D Tràn Khung",
+      "16 Trang Bị MOBA, 6 Khu Vực Đi Săn, Tế Đàn Lõi Rồng & PvP Quất Đê",
+      "Hỗ trợ tự động kiểm tra & tải ngầm bản cập nhật ngay trên nền game"
+    ],
+    "date": "2026-12-12"
+  },
+  "gifts": []
+}

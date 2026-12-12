@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0d">
+  <title>ZELDA ARENA – Liên Minh Anh Hùng</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="stylesheet" href="fonts/fonts.css?v=11">
+  <link rel="stylesheet" href="style.css?v=11">
+</head>
+<body>
+  <div id="phone-shell">
+    <!-- TOP HUD THÉP TỐI ĐÚC ĐINH TÁN CỔ ĐIỂN (KHÔNG DÙNG EMOJI) -->
+    <header id="top-hud">
+      <div class="hud-row1">
+        <div class="player-badge">
+          <div class="z-emblem">Z</div>
+          <span class="lv-orb" id="hud-lv">16</span>
+          <span class="player-name" id="hud-name">ZeldaMaster</span>
+        </div>
+        <div class="hud-tools">
+          <button class="icon-btn" id="btn-update" title="Kiểm tra bản cập nhật mới" style="position:relative">
+            <span id="ico-upd-wrap"></span>
+            <span id="upd-badge-dot" class="upd-dot" style="display:none"></span>
+          </button>
+          <button class="icon-btn" id="btn-sound" title="Bật/Tắt âm thanh">
+            <span id="ico-sound-wrap"></span>
+          </button>
+          <button class="icon-btn gold" id="btn-guide" title="Quà & Giftcode">
+            <span id="ico-gift-wrap"></span><span>Code</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="hud-row2">
+        <div class="bars-box">
+          <!-- Thanh EXP -->
+          <div class="bar-line">
+            <span class="bar-ico" id="ico-exp-wrap"></span>
+            <div class="bar-track">
+              <div class="bar-fill exp" id="bar-exp" style="width:35%"></div>
+              <div class="bar-txt"><span id="txt-exp-lbl">EXP</span><span id="txt-exp">45/960</span></div>
+            </div>
+          </div>
+          <!-- Sét Vàng: Đi Săn -->
+          <div class="bar-line" title="Sét Vàng dùng cho ĐI SĂN">
+            <span class="bar-ico" id="ico-pve-wrap"></span>
+            <div class="bar-track">
+              <div class="bar-fill en-pve" id="bar-pve" style="width:100%"></div>
+              <div class="bar-txt"><span id="txt-pve-timer">Đầy</span><span id="txt-pve">120/120</span></div>
+            </div>
+          </div>
+          <!-- Sét Cam: PvP & Thám Hiểm -->
+          <div class="bar-line" title="Sét Cam dùng cho PvP QUẤT ĐÊ & THÁM HIỂM">
+            <span class="bar-ico" id="ico-pvp-wrap"></span>
+            <div class="bar-track">
+              <div class="bar-fill en-pvp" id="bar-pvp" style="width:85%"></div>
+              <div class="bar-txt"><span id="txt-pvp-timer">01:30</span><span id="txt-pvp">520/600</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="curr-box">
+          <div class="curr-pill ruby">
+            <span class="curr-val"><i id="ico-ruby-wrap"></i><b id="hud-gems">1.200</b></span>
+            <button class="plus-mini" id="btn-refill" title="Hồi đầy năng lượng">+</button>
+          </div>
+          <div class="curr-pill gold">
+            <span class="curr-val"><i id="ico-coin-wrap"></i><b id="hud-gold">120.000</b></span>
+            <button class="plus-mini" id="btn-quick-shop" title="Cửa hàng">+</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- VÙNG HIỂN THỊ ĐỘNG CÁC MÀN HÌNH -->
+    <main id="main-view"></main>
+
+    <!-- THANH ĐIỀU HƯỚNG ĐÁY 6 BIỂU TƯỢNG DARK-FANTASY VẼ CHI TIẾT -->
+    <nav id="bottom-nav">
+      <button class="nav-tab active" data-nav="home">
+        <img src="ui/nav_home.webp" alt="" class="nav-emblem">
+        <span class="nav-lbl">HOME</span>
+      </button>
+      <button class="nav-tab" data-nav="hunt">
+        <img src="ui/nav_hunt.webp" alt="" class="nav-emblem">
+        <span class="nav-lbl">ĐI SĂN</span>
+      </button>
+      <button class="nav-tab" data-nav="pvp">
+        <img src="ui/nav_pvp.webp" alt="" class="nav-emblem">
+        <span class="nav-lbl">PvP</span>
+      </button>
+      <button class="nav-tab" data-nav="top">
+        <img src="ui/nav_top.webp" alt="" class="nav-emblem">
+        <span class="nav-lbl">TOP</span>
+      </button>
+      <button class="nav-tab" data-nav="shop">
+        <img src="ui/nav_shop.webp" alt="" class="nav-emblem">
+        <span class="nav-lbl">CỬA HÀNG</span>
+      </button>
+      <button class="nav-tab" data-nav="friends">
+        <img src="ui/nav_friends.webp" alt="" class="nav-emblem">
+        <span class="nav-lbl">BẠN BÈ</span>
+      </button>
+    </nav>
+
+    <div id="modal-backdrop"><div class="modal-box" id="modal-content"></div></div>
+    <div id="toast"></div>
+  </div>
+
+  <script src="data.js?v=11"></script>
+  <script src="art.js?v=11"></script>
+  <script src="audio.js?v=11"></script>
+  <script src="vfx.js?v=11"></script>
+  <script src="version.js?v=11"></script>
+  <script src="update.js?v=11"></script>
+  <script src="game.js?v=11"></script>
+</body>
+</html>
