@@ -1,12 +1,68 @@
-// ZELDA ARENA – Hệ Thống Hoạt Họa Chiến Đấu Thẻ Bài 3D & 14 Tuyệt Kỹ MOBA Additive-Glow
+// Zelda Arena – Painted Chibi 2D Game VFX Engine (20 Bộ Đồ Họa Chiêu Thức Chibi Vẽ Tay Sống Động • Không Thanh Màu Đơn Giản)
 window.VFX = (() => {
+  const SPRITE_NAMES = [
+    'vfx_sky_sword', 'vfx_demon_blade', 'vfx_ruyi_staff', 'vfx_blood_axe',
+    'vfx_blood_moon', 'vfx_chrono_clock', 'vfx_magic_prism', 'vfx_holy_wings',
+    'vfx_ice_lotus', 'vfx_ice_arrow', 'vfx_wind_tornado', 'vfx_earth_crater',
+    'vfx_fire_dragon', 'vfx_thunder_phoenix', 'vfx_fire_golem', 'vfx_shark_rocket',
+    'vfx_poison_shroom', 'vfx_iron_fist', 'vfx_sun_bolt', 'vfx_explosion_burst'
+  ];
+
+  const SPRITES = {};
+  function preloadAllSprites() {
+    SPRITE_NAMES.forEach(name => {
+      if (SPRITES[name]) return;
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = `vfx/${name}.webp`;
+      SPRITES[name] = img;
+    });
+  }
+  if (typeof window !== 'undefined') {
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', preloadAllSprites);
+    } else {
+      preloadAllSprites();
+    }
+  }
+
+  function waitSprites(names, timeoutMs = 450) {
+    preloadAllSprites();
+    const pending = names
+      .map(n => SPRITES[n])
+      .filter(img => img && !img.complete);
+    if (!pending.length) return Promise.resolve();
+    return Promise.race([
+      Promise.all(pending.map(img => new Promise(res => {
+        img.addEventListener('load', res, { once: true });
+        img.addEventListener('error', res, { once: true });
+      }))),
+      new Promise(res => setTimeout(res, timeoutMs))
+    ]);
+  }
+
+  // Vẽ Sprite Đồ Họa Chibi ở chế độ source-over sắc nét (giữ nguyên nét vẽ tay, viền đậm & chi tiết khối 3D!)
+  function drawSprite(ctx, name, x, y, w, h, rot = 0, alpha = 1, flipX = false) {
+    const img = SPRITES[name];
+    if (!img || !img.complete || !img.naturalWidth || alpha <= 0.01 || w <= 1 || h <= 1) return false;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.translate(x, y);
+    if (rot) ctx.rotate(rot);
+    if (flipX) ctx.scale(-1, 1);
+    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    ctx.restore();
+    return true;
+  }
+
   function getWrap(side, slot) {
     return document.getElementById(`bunit-${side === 'enemy' ? 'e' : 'a'}-${slot}`);
   }
 
   function getCellCenter(stageEl, side, slot) {
     const cell = document.getElementById(`bcell-${side === 'enemy' ? 'e' : 'a'}-${slot}`);
-    if (!cell || !stageEl) return { x: 155, y: side === 'enemy' ? 95 : 285, w: 80, h: 90 };
+    if (!cell || !stageEl) return { x: 165, y: side === 'enemy' ? 110 : 300, w: 84, h: 92 };
     const sr = stageEl.getBoundingClientRect();
     const cr = cell.getBoundingClientRect();
     return {
@@ -33,11 +89,11 @@ window.VFX = (() => {
     return { ov, dim };
   }
 
-  function flashCard(side, slot, extraClass = null, extraMs = 650) {
+  function flashCard(side, slot, extraClass = null, extraMs = 950) {
     const w = getWrap(side, slot);
     if (!w) return;
     w.classList.add('hit-flash');
-    setTimeout(() => w.classList.remove('hit-flash'), 170);
+    setTimeout(() => w.classList.remove('hit-flash'), 190);
     if (extraClass) {
       w.classList.add(extraClass);
       setTimeout(() => w.classList.remove(extraClass), extraMs);
@@ -49,7 +105,7 @@ window.VFX = (() => {
     stageEl.classList.remove('vfx-shake', 'vfx-shake-hard');
     void stageEl.offsetWidth;
     stageEl.classList.add(strong ? 'vfx-shake-hard' : 'vfx-shake');
-    setTimeout(() => stageEl.classList.remove('vfx-shake', 'vfx-shake-hard'), 380);
+    setTimeout(() => stageEl.classList.remove('vfx-shake', 'vfx-shake-hard'), 420);
   }
 
   function makeCanvas(ov, W, H) {
@@ -65,209 +121,353 @@ window.VFX = (() => {
     return { cvs, ctx };
   }
 
-  // Màu nguyên tố đặc trưng của từng vị tướng cho cả Đánh Thường & Tuyệt Kỹ (Đủ 32 Tướng)
+  // Bảng nguyên tố & Sprite đạn đánh thường riêng cho 48 vị tướng
   const HERO_THEME = {
-    phong_ba:      { c1: '#22d3ee', c2: '#e0f2fe', style: 'melee_wind' },
-    cong_ly:       { c1: '#f59e0b', c2: '#fef08a', style: 'melee_gold' },
-    thai_duong:    { c1: '#ea580c', c2: '#fde047', style: 'melee_sun' },
-    chien_than:    { c1: '#ef4444', c2: '#fcd34d', style: 'melee_spear' },
-    anh_vu:        { c1: '#e11d48', c2: '#fda4af', style: 'melee_shadow' },
-    linh_khien:    { c1: '#94a3b8', c2: '#f8fafc', style: 'melee_bash' },
-    ngo_khong:     { c1: '#f59e0b', c2: '#fef08a', style: 'melee_gold' },
-    kiem_thanh:    { c1: '#4ade80', c2: '#dcfce7', style: 'melee_shadow' },
-    ba_vuong:      { c1: '#38bdf8', c2: '#f97316', style: 'melee_wind' },
-    may_cat:       { c1: '#dc2626', c2: '#fca5a5', style: 'melee_shadow' },
-    trieu_van:     { c1: '#60a5fa', c2: '#f8fafc', style: 'melee_spear' },
-    quy_kiem:      { c1: '#b91c1c', c2: '#f87171', style: 'melee_shadow' },
-    hoang_tu:      { c1: '#eab308', c2: '#fef08a', style: 'melee_gold' },
-    than_ca_sau:   { c1: '#10b981', c2: '#fde68a', style: 'melee_sun' },
-    nguoi_may:     { c1: '#facc15', c2: '#38bdf8', style: 'melee_bash' },
-    nam_doc:       { c1: '#4ade80', c2: '#c084fc', style: 'proj_dart' },
-    cung_bang:     { c1: '#38bdf8', c2: '#f0f9ff', style: 'proj_ice' },
-    ung_nhan:      { c1: '#60a5fa', c2: '#e2e8f0', style: 'proj_bolt' },
-    tho_san_dem:   { c1: '#e2e8f0', c2: '#f43f5e', style: 'proj_bolt' },
-    phao_thu:      { c1: '#ec4899', c2: '#38bdf8', style: 'proj_orb' },
-    nha_tham_hiem: { c1: '#facc15', c2: '#38bdf8', style: 'proj_crescent' },
-    tay_sung:      { c1: '#fef08a', c2: '#60a5fa', style: 'proj_bolt' },
-    than_bai:      { c1: '#facc15', c2: '#ef4444', style: 'proj_card' },
-    ho_ly:         { c1: '#f472b6', c2: '#38bdf8', style: 'proj_orb' },
-    quang_cau:     { c1: '#fde047', c2: '#f472b6', style: 'proj_prism' },
-    thoi_gian:     { c1: '#2dd4bf', c2: '#ccfbf1', style: 'proj_gear' },
-    nguyet_anh:    { c1: '#e11d48', c2: '#e879f9', style: 'proj_crescent' },
-    nu_hoang_gai:  { c1: '#9333ea', c2: '#e879f9', style: 'proj_orb' },
-    hoa_vuong:     { c1: '#f97316', c2: '#fef08a', style: 'proj_orb' },
-    cam_ca:        { c1: '#38bdf8', c2: '#fde047', style: 'proj_star' },
-    tinh_tu:       { c1: '#fde047', c2: '#4ade80', style: 'proj_star' },
-    linh_phep:     { c1: '#a855f7', c2: '#f3e8ff', style: 'proj_orb' }
+    phong_ba:       { c1: '#22d3ee', c2: '#ecfeff', elem: 'wind',      style: 'melee', proj: 'vfx_wind_tornado' },
+    ba_vuong:       { c1: '#38bdf8', c2: '#e0f2fe', elem: 'wind',      style: 'melee', proj: 'vfx_blood_axe' },
+    kiem_thanh:     { c1: '#34d399', c2: '#ecfdf5', elem: 'wind',      style: 'melee', proj: 'vfx_wind_tornado' },
+    dao_khach:      { c1: '#f43f5e', c2: '#ffe4e6', elem: 'wind',      style: 'melee', proj: 'vfx_blood_moon' },
+
+    hoa_vuong:      { c1: '#f97316', c2: '#fef08a', elem: 'fire',      style: 'proj',  proj: 'vfx_fire_golem' },
+    ky_si_rong:     { c1: '#ea580c', c2: '#fde047', elem: 'fire',      style: 'melee', proj: 'vfx_fire_dragon' },
+    thai_duong:     { c1: '#f97316', c2: '#fef08a', elem: 'fire',      style: 'melee', proj: 'vfx_sky_sword' },
+    chien_than:     { c1: '#ef4444', c2: '#fde047', elem: 'fire',      style: 'melee', proj: 'vfx_sun_bolt' },
+    ngo_khong:      { c1: '#f59e0b', c2: '#fef08a', elem: 'fire',      style: 'melee', proj: 'vfx_ruyi_staff' },
+    quyen_vuong:    { c1: '#f97316', c2: '#fef08a', elem: 'fire',      style: 'melee', proj: 'vfx_fire_dragon' },
+    lu_bo:          { c1: '#dc2626', c2: '#fde047', elem: 'fire',      style: 'melee', proj: 'vfx_blood_axe' },
+    sung_hai_tac:   { c1: '#f97316', c2: '#fef08a', elem: 'fire',      style: 'proj',  proj: 'vfx_shark_rocket' },
+    phao_thu:       { c1: '#f97316', c2: '#38bdf8', elem: 'fire',      style: 'proj',  proj: 'vfx_shark_rocket' },
+    ho_ly:          { c1: '#f472b6', c2: '#38bdf8', elem: 'fire',      style: 'proj',  proj: 'vfx_magic_prism' },
+
+    cung_bang:      { c1: '#38bdf8', c2: '#f0f9ff', elem: 'ice',       style: 'proj',  proj: 'vfx_ice_arrow' },
+    dieu_thuyen:    { c1: '#38bdf8', c2: '#ffffff', elem: 'ice',       style: 'proj',  proj: 'vfx_ice_lotus' },
+    phu_thuy_bang:  { c1: '#06b6d4', c2: '#e0f2fe', elem: 'ice',       style: 'proj',  proj: 'vfx_ice_arrow' },
+    ho_ve_anh_sang: { c1: '#38bdf8', c2: '#f0f9ff', elem: 'ice',       style: 'melee', proj: 'vfx_ice_lotus' },
+
+    than_sam:       { c1: '#facc15', c2: '#ffffff', elem: 'lightning', style: 'proj',  proj: 'vfx_sun_bolt' },
+    trieu_van:      { c1: '#60a5fa', c2: '#ffffff', elem: 'lightning', style: 'melee', proj: 'vfx_sun_bolt' },
+    nguoi_may:      { c1: '#38bdf8', c2: '#fef08a', elem: 'lightning', style: 'melee', proj: 'vfx_iron_fist' },
+    thoi_gian:      { c1: '#2dd4bf', c2: '#ccfbf1', elem: 'lightning', style: 'proj',  proj: 'vfx_chrono_clock' },
+
+    cong_ly:        { c1: '#f59e0b', c2: '#fef9c3', elem: 'holy',      style: 'melee', proj: 'vfx_sky_sword' },
+    quang_cau:      { c1: '#fde047', c2: '#f472b6', elem: 'holy',      style: 'proj',  proj: 'vfx_magic_prism' },
+    xa_thu_vu_tru:  { c1: '#facc15', c2: '#ffffff', elem: 'holy',      style: 'proj',  proj: 'vfx_sun_bolt' },
+    nha_tham_hiem:  { c1: '#facc15', c2: '#7dd3fc', elem: 'holy',      style: 'proj',  proj: 'vfx_sun_bolt' },
+    tay_sung:       { c1: '#fef08a', c2: '#60a5fa', elem: 'holy',      style: 'proj',  proj: 'vfx_sun_bolt' },
+    thien_than:     { c1: '#facc15', c2: '#fffbeb', elem: 'holy',      style: 'proj',  proj: 'vfx_holy_wings' },
+    tinh_tu:        { c1: '#fde047', c2: '#4ade80', elem: 'holy',      style: 'proj',  proj: 'vfx_holy_wings' },
+    cam_ca:         { c1: '#38bdf8', c2: '#fde047', elem: 'holy',      style: 'proj',  proj: 'vfx_magic_prism' },
+    than_bai:       { c1: '#facc15', c2: '#ef4444', elem: 'holy',      style: 'proj',  proj: 'vfx_magic_prism' },
+    ung_nhan:       { c1: '#60a5fa', c2: '#f8fafc', elem: 'wind',      style: 'proj',  proj: 'vfx_sun_bolt' },
+
+    hoang_tu:       { c1: '#eab308', c2: '#fef08a', elem: 'earth',     style: 'melee', proj: 'vfx_earth_crater' },
+    nguoi_da:       { c1: '#f97316', c2: '#cbd5e1', elem: 'earth',     style: 'melee', proj: 'vfx_earth_crater' },
+    than_ca_sau:    { c1: '#10b981', c2: '#fde68a', elem: 'earth',     style: 'melee', proj: 'vfx_blood_axe' },
+    linh_khien:     { c1: '#94a3b8', c2: '#f8fafc', elem: 'earth',     style: 'melee', proj: 'vfx_earth_crater' },
+
+    quy_kiem:       { c1: '#dc2626', c2: '#fecaca', elem: 'dark',      style: 'melee', proj: 'vfx_demon_blade' },
+    nguyet_anh:     { c1: '#e11d48', c2: '#f5d0fe', elem: 'dark',      style: 'proj',  proj: 'vfx_blood_moon' },
+    anh_vu:         { c1: '#e11d48', c2: '#fda4af', elem: 'dark',      style: 'melee', proj: 'vfx_blood_moon' },
+    may_cat:        { c1: '#dc2626', c2: '#fecaca', elem: 'dark',      style: 'melee', proj: 'vfx_blood_axe' },
+    tho_san_dem:    { c1: '#e2e8f0', c2: '#f43f5e', elem: 'dark',      style: 'proj',  proj: 'vfx_sun_bolt' },
+    tho_san_moi:    { c1: '#ef4444', c2: '#f8fafc', elem: 'dark',      style: 'melee', proj: 'vfx_blood_axe' },
+    nu_hoang_gai:   { c1: '#9333ea', c2: '#f5d0fe', elem: 'dark',      style: 'proj',  proj: 'vfx_blood_moon' },
+    huyet_vuong:    { c1: '#dc2626', c2: '#fca5a5', elem: 'dark',      style: 'proj',  proj: 'vfx_blood_moon' },
+    cai_nguc:       { c1: '#10b981', c2: '#a7f3d0', elem: 'dark',      style: 'proj',  proj: 'vfx_iron_fist' },
+    linh_phep:      { c1: '#a855f7', c2: '#f3e8ff', elem: 'dark',      style: 'proj',  proj: 'vfx_magic_prism' },
+
+    nam_doc:        { c1: '#4ade80', c2: '#c084fc', elem: 'poison',    style: 'proj',  proj: 'vfx_poison_shroom' },
+    chuot_doc:      { c1: '#4ade80', c2: '#d9f99d', elem: 'poison',    style: 'proj',  proj: 'vfx_poison_shroom' }
   };
 
-  // ================= 1. HOẠT HỌA ĐÁNH THƯỜNG (LAO THẺ 3D / BẮN ĐẠN RIÊNG + NỔ TIA LỬA) =================
-  function playBasicAttack(actor, target, speed = 2) {
+  // ================= HIỆU ỨNG PHỤ TRỢ ĐI KÈM SPRITE CHIBI (TIA LỬA, BÔNG TUYẾT, SÉT, KIẾM KHÍ CONG) =================
+  function drawScreenFlash(ctx, W, H, rgbStr, alpha) {
+    if (alpha <= 0.005) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `rgba(${rgbStr}, ${Math.min(0.55, alpha)})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  function drawShockwave(ctx, x, y, r, lineW, color, alpha, scaleY = 0.54) {
+    if (alpha <= 0.01 || r <= 1) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x, y);
+    ctx.scale(1, scaleY);
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1, lineW);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Lưỡi Kiếm Khí Bán Nguyệt Uốn Cong Mềm Mại (Không bao giờ dùng vạch thẳng thô!)
+  function drawWindCrescent(ctx, x, y, radius, angle, thickness, c1, c2, alpha = 1) {
+    if (alpha <= 0.01 || radius <= 2) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+
+    ctx.fillStyle = c1;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, -Math.PI * 0.44, Math.PI * 0.44);
+    ctx.arc(-thickness * 0.85, 0, Math.max(4, radius - thickness * 0.55), Math.PI * 0.41, -Math.PI * 0.41, true);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = c2;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.97, -Math.PI * 0.35, Math.PI * 0.35);
+    ctx.arc(-thickness * 0.42, 0, Math.max(4, radius * 0.97 - thickness * 0.24), Math.PI * 0.33, -Math.PI * 0.33, true);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Dải lụa gió uốn chữ S bay quanh Vòi Rồng Chibi
+  function drawTempestGale(ctx, W, H, cy, spanH, p, c1 = '#22d3ee', c2 = '#ecfeff') {
+    const alpha = Math.sin(p * Math.PI);
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 20; i++) {
+      const laneY = cy - spanH * 0.55 + (i / 19) * spanH * 1.1;
+      const prog = ((p * 2.3 + (i * 0.14)) % 1);
+      const sx = -70 + prog * (W + 160);
+      const len = 70 + (i % 4) * 26;
+      const amp = (i % 2 === 0 ? 1 : -1) * (8 + (i % 4) * 4);
+      const grad = ctx.createLinearGradient(sx - len, laneY, sx + 16, laneY);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(0.6, c1);
+      grad.addColorStop(1, c2);
+      ctx.strokeStyle = grad;
+      ctx.globalAlpha = alpha * 0.62;
+      ctx.lineWidth = 2.2 + (i % 2);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx - len, laneY);
+      ctx.bezierCurveTo(sx - len * 0.6, laneY - amp, sx - len * 0.25, laneY + amp, sx + 16, laneY - amp * 0.3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Bông tuyết pha lê 6 nhánh & viền băng sương giá
+  function drawFrostScreenRim(ctx, W, H, alpha) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.max(0, Math.min(0.82, alpha));
+    const g = ctx.createRadialGradient(W / 2, H * 0.36, W * 0.24, W / 2, H * 0.45, W * 0.85);
+    g.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    g.addColorStop(0.7, 'rgba(56, 189, 248, 0.18)');
+    g.addColorStop(1, 'rgba(224, 242, 254, 0.62)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  function drawSnowflake(ctx, x, y, r, rot, alpha = 1) {
+    if (alpha <= 0.01 || r <= 1.5) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.strokeStyle = '#f0f9ff';
+    ctx.lineWidth = Math.max(1.2, r * 0.17);
+    ctx.lineCap = 'round';
+    for (let k = 0; k < 6; k++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(0, -r);
+      ctx.moveTo(0, -r * 0.58); ctx.lineTo(-r * 0.26, -r * 0.78);
+      ctx.moveTo(0, -r * 0.58); ctx.lineTo(r * 0.26, -r * 0.78);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawLightningBolt(ctx, x1, y1, x2, y2, jitter = 24, glowCol = '#facc15', width = 4.5, alpha = 1) {
+    if (alpha <= 0.02) return;
+    const segs = 8;
+    const pts = [{ x: x1, y: y1 }];
+    for (let i = 1; i < segs; i++) {
+      const t = i / segs;
+      pts.push({
+        x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * jitter * 2,
+        y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * jitter * 0.8
+      });
+    }
+    pts.push({ x: x2, y: y2 });
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = glowCol;
+    ctx.lineWidth = width * 2.2;
+    ctx.beginPath();
+    pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.5, width * 0.75);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Dòng suối năng lượng xoắn ốc kết nối từ Pháo Lăng Kính Chibi tới mục tiêu (thay hoàn toàn cho thanh chữ nhật thô!)
+  function drawArcaneSpiralStream(ctx, x1, y1, x2, y2, time, progress, alpha) {
+    if (alpha <= 0.01) return;
+    const ang = Math.atan2(y2 - y1, x2 - x1);
+    const dist = Math.hypot(x2 - x1, y2 - y1) * 1.35;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(x1, y1);
+    ctx.rotate(ang);
+    ctx.globalAlpha = alpha;
+
+    const colors = ['#f472b6', '#fde047', '#38bdf8', '#ffffff'];
+    colors.forEach((col, cIdx) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = cIdx === 3 ? 6 : 11 - cIdx * 2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const steps = 26;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const px = t * dist * Math.min(1, progress * 1.8);
+        const wave = Math.sin(t * 14 - time * 26 + cIdx * 1.6) * (18 * Math.sin(t * Math.PI));
+        if (i === 0) ctx.moveTo(px, wave);
+        else ctx.lineTo(px, wave);
+      }
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  // ================= 1. ĐÁNH THƯỜNG BẰNG SPRITE CHIBI VẼ TAY =================
+  async function playBasicAttack(actor, target, speed = 2) {
+    const stageEl = document.querySelector('.arena-stage');
+    if (!stageEl || !target) return;
+    const theme = HERO_THEME[actor.hero.id] || { c1: '#38bdf8', c2: '#ffffff', elem: 'holy', style: 'proj', proj: 'vfx_sun_bolt' };
+    await waitSprites([theme.proj, 'vfx_explosion_burst'], 250);
+
     return new Promise((resolve) => {
-      const stageEl = document.querySelector('.arena-stage');
-      if (!stageEl || !target) { resolve(); return; }
       const { ov } = ensureOverlay(stageEl);
       const sr = stageEl.getBoundingClientRect();
-      const W = sr.width || 340, H = sr.height || 420;
+      const W = sr.width || 350, H = sr.height || 450;
       const from = getCellCenter(stageEl, actor.side, actor.slot);
       const to = getCellCenter(stageEl, target.side, target.slot);
       const actorWrap = getWrap(actor.side, actor.slot);
-      const theme = HERO_THEME[actor.hero.id] || { c1: '#38bdf8', c2: '#ffffff', style: 'proj_orb' };
-      const isMelee = theme.style.startsWith('melee');
+      const isMelee = theme.style === 'melee';
 
       const { cvs, ctx } = makeCanvas(ov, W, H);
-      const dur = speed === 3 ? 250 : speed === 2 ? 360 : 500;
+      const dur = speed === 3 ? 280 : speed === 2 ? 400 : 530;
       const t0 = performance.now();
       let hitTriggered = false;
 
-      // Tạo 18 hạt tia lửa bắn tung tóe khi chạm mục tiêu
-      const sparks = Array.from({ length: 18 }, (_, i) => {
-        const a = (i / 18) * Math.PI * 2 + Math.random() * 0.35;
-        const spd = 24 + Math.random() * 44;
-        return { vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 2 + Math.random() * 2.8 };
+      const sparks = Array.from({ length: 20 }, (_, i) => {
+        const a = (i / 20) * Math.PI * 2 + Math.random() * 0.3;
+        const spd = 30 + Math.random() * 58;
+        return { vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r: 2.2 + Math.random() * 3 };
       });
 
       if (actorWrap) actorWrap.style.zIndex = '44';
 
+      const statusCls = theme.elem === 'fire'      ? 'burning-fire'
+                      : theme.elem === 'ice'       ? 'frozen-ice'
+                      : theme.elem === 'wind'      ? 'tempest-wind'
+                      : theme.elem === 'lightning' ? 'electro-shock'
+                      : theme.elem === 'poison'    ? 'poison-cloud' : null;
+
       function step(now) {
         const p = Math.min(1, (now - t0) / dur);
+        const time = (now - t0) / 1000;
         ctx.clearRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'lighter';
 
         if (isMelee) {
-          // THẺ CẬN CHIẾN: Lao vút xuyên bàn cờ đến sát mặt thẻ mục tiêu rồi bật lộn về!
-          const lunge = p < 0.52 ? (p / 0.52) : (1 - (p - 0.52) / 0.48);
+          const lunge = p < 0.5 ? (p / 0.5) : (1 - (p - 0.5) / 0.5);
           const ease = lunge * (2 - lunge);
-          const dx = (to.x - from.x) * 0.76 * ease;
-          const dy = (to.y - from.y) * 0.76 * ease;
+          const dx = (to.x - from.x) * 0.78 * ease;
+          const dy = (to.y - from.y) * 0.78 * ease;
           if (actorWrap) {
-            const tilt = (to.x - from.x) * 0.08 * ease;
-            actorWrap.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + 0.18 * ease}) rotate(${tilt}deg)`;
+            const tilt = (to.x - from.x) * 0.09 * ease;
+            actorWrap.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + 0.22 * ease}) rotate(${tilt}deg)`;
           }
 
-          // Vệt tốc biến kéo theo thẻ
-          if (p < 0.6) {
-            const grad = ctx.createLinearGradient(from.x, from.y, from.x + dx, from.y + dy);
-            grad.addColorStop(0, 'rgba(0,0,0,0)');
-            grad.addColorStop(1, theme.c1);
-            ctx.strokeStyle = grad;
-            ctx.lineWidth = 14 * (1 - p);
-            ctx.lineCap = 'round';
-            ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(from.x + dx, from.y + dy); ctx.stroke();
-          }
-
-          // Khoảnh khắc chém trúng mục tiêu!
-          if (p >= 0.45) {
+          if (p >= 0.44) {
             if (!hitTriggered) {
               hitTriggered = true;
-              flashCard(target.side, target.slot);
+              flashCard(target.side, target.slot, statusCls, 520);
               shakeStage(stageEl, false);
+              if (window.SFX && window.SFX.basicImpact) window.SFX.basicImpact(actor.hero.id);
             }
-            const sp = (p - 0.45) / 0.55;
-            // Vết chém kiếm khí chéo rực sáng trên mặt thẻ địch
-            ctx.save();
-            ctx.translate(to.x, to.y);
-            ctx.rotate(theme.style === 'melee_shadow' ? 0.75 : -0.65);
-            const len = 48;
-            ctx.strokeStyle = theme.c1;
-            ctx.lineWidth = 9 * (1 - sp);
-            ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(len, 0); ctx.stroke();
-            ctx.strokeStyle = theme.c2;
-            ctx.lineWidth = 4 * (1 - sp);
-            ctx.beginPath(); ctx.moveTo(-len * 0.85, 0); ctx.lineTo(len * 0.85, 0); ctx.stroke();
-            if (theme.style === 'melee_shadow') {
-              ctx.rotate(-1.5);
-              ctx.strokeStyle = theme.c1;
-              ctx.lineWidth = 8 * (1 - sp);
-              ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(len, 0); ctx.stroke();
+            const sp = (p - 0.44) / 0.56;
+            drawWindCrescent(ctx, to.x, to.y, 70, -0.6, 22, theme.c1, theme.c2, 1 - sp);
+            if (theme.elem === 'fire') {
+              drawSprite(ctx, 'vfx_explosion_burst', to.x, to.y, 78 + sp * 28, 78 + sp * 28, sp * 0.4, 1 - sp);
+            } else if (theme.elem === 'ice') {
+              drawSprite(ctx, 'vfx_ice_lotus', to.x, to.y + 6, 74 + sp * 20, 74 + sp * 20, 0, 1 - sp);
+            } else if (theme.elem === 'lightning') {
+              drawLightningBolt(ctx, to.x - 32, to.y - 42, to.x + 30, to.y + 34, 15, theme.c1, 4, 1 - sp);
             }
-            ctx.restore();
           }
         } else {
-          // THẺ TẦM XA & PHÉP THUẬT: Nhấc thẻ bùng vòng ma pháp + bắn đạn riêng!
           if (actorWrap) {
             const recoil = p < 0.35 ? (p / 0.35) : Math.max(0, 1 - (p - 0.35) / 0.45);
-            const dir = actor.side === 'ally' ? 6 : -6;
-            actorWrap.style.transform = `translateY(${dir * recoil}px) scale(${1 + 0.1 * recoil})`;
+            const dir = actor.side === 'ally' ? 7 : -7;
+            actorWrap.style.transform = `translateY(${dir * recoil}px) scale(${1 + 0.12 * recoil})`;
           }
 
-          const fly = Math.min(1, p / 0.58);
+          const fly = Math.min(1, p / 0.54);
           const px = from.x + (to.x - from.x) * fly;
           const py = from.y + (to.y - from.y) * fly;
           const ang = Math.atan2(to.y - from.y, to.x - from.x);
 
-          if (p < 0.62) {
-            // Đuôi đạn phát sáng
-            const tailX = from.x + (to.x - from.x) * Math.max(0, fly - 0.28);
-            const tailY = from.y + (to.y - from.y) * Math.max(0, fly - 0.28);
-            const tg = ctx.createLinearGradient(tailX, tailY, px, py);
-            tg.addColorStop(0, 'rgba(0,0,0,0)');
-            tg.addColorStop(1, theme.c1);
-            ctx.strokeStyle = tg;
-            ctx.lineWidth = 7;
-            ctx.lineCap = 'round';
-            ctx.beginPath(); ctx.moveTo(tailX, tailY); ctx.lineTo(px, py); ctx.stroke();
-
-            // Đầu đạn thiết kế riêng theo tướng
-            ctx.save();
-            ctx.translate(px, py);
-            ctx.rotate(ang);
-            if (theme.style === 'proj_card') {
-              ctx.rotate(p * 16);
-              ctx.fillStyle = theme.c1;
-              ctx.fillRect(-9, -6, 18, 12);
-              ctx.strokeStyle = '#fff';
-              ctx.strokeRect(-9, -6, 18, 12);
-            } else if (theme.style === 'proj_ice' || theme.style === 'proj_bolt' || theme.style === 'proj_dart') {
-              ctx.fillStyle = theme.c2;
-              ctx.beginPath();
-              ctx.moveTo(16, 0); ctx.lineTo(-8, -7); ctx.lineTo(-3, 0); ctx.lineTo(-8, 7);
-              ctx.closePath(); ctx.fill();
-            } else if (theme.style === 'proj_crescent') {
-              ctx.fillStyle = theme.c1;
-              ctx.beginPath();
-              ctx.arc(0, 0, 14, -1.1, 1.1);
-              ctx.arc(-5, 0, 12, 0.95, -0.95, true);
-              ctx.closePath(); ctx.fill();
-            } else if (theme.style === 'proj_star') {
-              ctx.rotate(p * 10);
-              ctx.fillStyle = theme.c1;
-              ctx.font = '900 20px sans-serif';
-              ctx.textAlign = 'center';
-              ctx.fillText('✦', 0, 7);
-            } else {
-              // Quang cầu / Lửa hồ ly / Bánh răng
-              ctx.fillStyle = theme.c1;
-              ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#ffffff';
-              ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
-            }
-            ctx.restore();
+          if (p < 0.56) {
+            const isDirectional = theme.proj === 'vfx_ice_arrow' || theme.proj === 'vfx_sun_bolt' || theme.proj === 'vfx_shark_rocket' || theme.proj === 'vfx_iron_fist';
+            const rot = isDirectional ? ang : time * 10;
+            const sz = isDirectional ? 64 : 52;
+            drawSprite(ctx, theme.proj, px, py, sz, sz, rot, 1);
           }
 
-          if (p >= 0.56 && !hitTriggered) {
+          if (p >= 0.52 && !hitTriggered) {
             hitTriggered = true;
-            flashCard(target.side, target.slot);
+            flashCard(target.side, target.slot, statusCls, 520);
+            if (window.SFX && window.SFX.basicImpact) window.SFX.basicImpact(actor.hero.id);
+          }
+
+          if (hitTriggered) {
+            const ep = Math.min(1, (p - 0.50) / 0.50);
+            if (theme.elem === 'fire') {
+              drawSprite(ctx, 'vfx_explosion_burst', to.x, to.y, 68 + ep * 36, 68 + ep * 36, 0, 1 - ep);
+            } else if (theme.elem === 'ice') {
+              drawSprite(ctx, 'vfx_ice_lotus', to.x, to.y, 66 + ep * 26, 66 + ep * 26, 0, 1 - ep);
+            }
           }
         }
 
-        // Hạt tia lửa nổ tung tóe tại tâm mục tiêu ở nửa sau đòn đánh!
         if (hitTriggered) {
-          const ep = Math.min(1, (p - 0.48) / 0.52);
-          ctx.beginPath();
-          ctx.arc(to.x, to.y, 8 + ep * 32, 0, Math.PI * 2);
-          ctx.strokeStyle = theme.c1;
-          ctx.globalAlpha = 1 - ep;
-          ctx.lineWidth = 3.5 * (1 - ep);
-          ctx.stroke();
-
+          const ep = Math.min(1, (p - 0.45) / 0.55);
+          drawShockwave(ctx, to.x, to.y, 12 + ep * 52, 4.5 * (1 - ep), theme.c1, 1 - ep, 0.85);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
           sparks.forEach((s, idx) => {
             ctx.fillStyle = idx % 2 === 0 ? theme.c2 : theme.c1;
+            ctx.globalAlpha = 1 - ep;
             ctx.beginPath();
-            ctx.arc(to.x + s.vx * ep, to.y + s.vy * ep, s.r * (1 - ep * 0.7), 0, Math.PI * 2);
+            ctx.arc(to.x + s.vx * ep, to.y + s.vy * ep, s.r * (1 - ep * 0.6), 0, Math.PI * 2);
             ctx.fill();
           });
-          ctx.globalAlpha = 1;
+          ctx.restore();
         }
 
         if (p < 1) {
@@ -286,34 +486,44 @@ window.VFX = (() => {
     });
   }
 
-  // ================= 2. BANNER CUT-IN XUẤT CHIÊU =================
+  // ================= 2. BANNER CUT-IN NHÂN VẬT CHIBI TÁCH NỀN 3D TRÀN VIỀN =================
   function showCutIn(ov, actor) {
     const banner = document.createElement('div');
     banner.className = `skill-cutin ${actor.side}`;
     banner.innerHTML = `
-      <img src="heroes/${actor.hero.id}.webp" onerror="this.style.display='none'" class="cutin-avatar" alt="">
+      <img src="heroes_cut/${actor.hero.id}.webp" onerror="this.src='heroes/${actor.hero.id}.webp'" class="cutin-chibi-pop" alt="">
       <div class="cutin-txt">
         <div class="cutin-hero">${actor.hero.name} • TUYỆT KỸ</div>
-        <div class="cutin-skill">⚡ ${actor.hero.skill.name.toUpperCase()}!</div>
+        <div class="cutin-skill">${actor.hero.skill.name.toUpperCase()}!</div>
       </div>
     `;
     ov.appendChild(banner);
-    setTimeout(() => banner.remove(), 880);
+    setTimeout(() => banner.remove(), 940);
   }
 
-  // ================= 3. 14 HOẠT HỌA TUYỆT KỸ MOBA ĐIỆN ẢNH =================
-  function playSkill(actor, targetUnits, speed = 2) {
+  // ================= 3. 44 TUYỆT KỸ BẰNG ĐỒ HỌA SPRITE CHIBI VẼ TAY NHƯ GAME THẬT =================
+  async function playSkill(actor, targetUnits, speed = 2) {
+    const stageEl = document.querySelector('.arena-stage');
+    if (!stageEl) return;
+    await waitSprites(SPRITE_NAMES, 380);
+
     return new Promise((resolve) => {
-      const stageEl = document.querySelector('.arena-stage');
-      if (!stageEl) { resolve(); return; }
       const { ov, dim } = ensureOverlay(stageEl);
       const sr = stageEl.getBoundingClientRect();
-      const W = sr.width || 340, H = sr.height || 420;
+      const W = sr.width || 350, H = sr.height || 460;
 
       const from = getCellCenter(stageEl, actor.side, actor.slot);
       const validTargets = targetUnits && targetUnits.length ? targetUnits : [actor];
       const pts = validTargets.map(u => Object.assign({ unit: u }, getCellCenter(stageEl, u.side, u.slot)));
-      const mainTo = pts[0] || { x: W / 2, y: actor.side === 'ally' ? H * 0.25 : H * 0.75 };
+      const mainTo = pts[0] || { x: W / 2, y: actor.side === 'ally' ? H * 0.28 : H * 0.74 };
+
+      const avgX = pts.reduce((s, x) => s + x.x, 0) / pts.length;
+      const avgY = pts.reduce((s, x) => s + x.y, 0) / pts.length;
+
+      const isTargetEnemySide = (validTargets[0]?.side || 'enemy') === 'enemy';
+      const zoneCX = W / 2;
+      const zoneCY = pts.length >= 2 ? avgY : (isTargetEnemySide ? H * 0.30 : H * 0.74);
+      const zoneH  = H * 0.48;
 
       const actorWrap = getWrap(actor.side, actor.slot);
       dim.classList.add('on');
@@ -321,18 +531,38 @@ window.VFX = (() => {
       showCutIn(ov, actor);
 
       const { cvs, ctx } = makeCanvas(ov, W, H);
-      const dur = speed === 3 ? 720 : speed === 2 ? 1050 : 1380;
+      const dur = speed === 3 ? 880 : speed === 2 ? 1250 : 1580;
       const vfx = actor.hero.skill.vfx || 'sky_sword';
       const heroId = actor.hero.id;
+      const theme = HERO_THEME[heroId] || { c1: '#f59e0b', c2: '#fef08a', elem: 'holy' };
       const tStart = performance.now();
       let impactDone = false;
 
-      // Hạt nổ dùng chung cho hiệu ứng hoành tráng
-      const particles = Array.from({ length: 42 }, (_, i) => {
-        const a = (i / 42) * Math.PI * 2 + Math.random() * 0.25;
-        const spd = 30 + Math.random() * 85;
-        return { a, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, sz: 2.2 + Math.random() * 4, seed: Math.random() };
+      const particles = Array.from({ length: 56 }, (_, i) => {
+        const a = (i / 56) * Math.PI * 2 + Math.random() * 0.25;
+        const spd = 50 + Math.random() * 135;
+        return {
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          sz: 2.5 + Math.random() * 4.2,
+          nx: Math.random(),
+          seed: Math.random()
+        };
       });
+
+      const flashRGB = theme.elem === 'fire'      ? '249, 115, 22'
+                     : theme.elem === 'ice'       ? '125, 211, 252'
+                     : theme.elem === 'wind'      ? '52, 211, 153'
+                     : theme.elem === 'lightning' ? '254, 240, 138'
+                     : theme.elem === 'dark'      ? '225, 29, 72'
+                     : theme.elem === 'poison'    ? '74, 222, 128'
+                     : '253, 224, 71';
+
+      const cardStatus = theme.elem === 'fire'      ? 'burning-fire'
+                       : theme.elem === 'ice'       ? 'frozen-ice'
+                       : theme.elem === 'wind'      ? 'tempest-wind'
+                       : theme.elem === 'lightning' ? 'electro-shock'
+                       : theme.elem === 'poison'    ? 'poison-cloud' : null;
 
       function cleanup() {
         dim.classList.remove('on');
@@ -354,234 +584,226 @@ window.VFX = (() => {
 
       function frame(now) {
         const p = Math.min(1, (now - tStart) / dur);
+        const time = (now - tStart) / 1000;
         ctx.clearRect(0, 0, W, H);
-        ctx.globalCompositeOperation = 'lighter';
 
-        // Kích hoạt rung màn hình & hiệu ứng trạng thái thẻ đúng thời điểm va chạm!
-        if (p >= 0.48 && !impactDone) {
+        if (p >= 0.45 && !impactDone) {
           impactDone = true;
-          if (vfx !== 'starlight_wish' && vfx !== 'crescendo_wave') {
+          if (window.SFX && window.SFX.skillImpact) window.SFX.skillImpact(heroId, vfx);
+          const isSupportSkill = vfx === 'starlight_wish' || vfx === 'crescendo_wave' || vfx === 'divine_judgment_wings' || vfx === 'glacial_fissure_shield';
+          if (!isSupportSkill) {
             shakeStage(stageEl, true);
-            validTargets.forEach(u => {
-              const extra = (vfx === 'ice_arrow' && heroId === 'cung_bang') ? 'frozen-ice'
-                          : (vfx === 'mushroom_bomb') ? 'poison-cloud' : null;
-              flashCard(u.side, u.slot, extra, 850);
-            });
+            validTargets.forEach(u => flashCard(u.side, u.slot, cardStatus, 980));
           }
         }
 
+        if (p >= 0.44 && p <= 0.58) {
+          const fp = 1 - Math.abs((p - 0.50) / 0.08);
+          drawScreenFlash(ctx, W, H, flashRGB, Math.max(0, fp * 0.36));
+        }
+
         switch (vfx) {
-          // 1. KIẾM KHÁCH PHONG BA: Cột lốc xoáy hất tung thẻ địch bay lơ lửng + Tốc biến lên không chém 7 nhát Trăn Trối!
-          case 'tornado_slash': {
-            const flyP = Math.min(1, p / 0.42);
-            const tx = from.x + (mainTo.x - from.x) * flyP;
-            const ty = from.y + (mainTo.y - from.y) * flyP;
+          // =========================================================================
+          // 1. NHÓM ĐẠI KIẾM THÁNH, QUỶ KIẾM, GẬY NHƯ Ý & CHIẾN RÌU CHIBI VẼ TAY
+          // =========================================================================
 
-            // Vẽ vòi rồng bão gió nhiều tầng
-            for (let i = 0; i < 14; i++) {
-              const r = 8 + i * 3.8;
-              const sway = Math.sin(p * 24 + i * 0.7) * 9;
-              ctx.beginPath();
-              ctx.ellipse(tx + sway, ty + 28 - i * 5.2, r, r * 0.35, 0, 0, Math.PI * 2);
-              ctx.strokeStyle = i % 2 === 0 ? `rgba(34, 211, 238, ${0.85 * (1 - p * 0.4)})` : `rgba(224, 242, 254, ${0.75 * (1 - p * 0.4)})`;
-              ctx.lineWidth = 3;
-              ctx.stroke();
-            }
-
-            // Hất tung thẻ địch bay lơ lửng trên không & Phong Ba tốc biến áp sát chém liên hoàn!
-            if (p > 0.34 && p < 0.9) {
-              validTargets.forEach(u => {
-                const tw = getWrap(u.side, u.slot);
-                if (tw) tw.classList.add('knocked-air');
-              });
-              if (actorWrap) {
-                const dx = (mainTo.x - from.x) * 0.72;
-                const dy = (mainTo.y - from.y) * 0.72 - 22;
-                const jitterX = Math.sin(p * 75) * 14;
-                const jitterY = Math.cos(p * 65) * 10;
-                actorWrap.style.transform = `translate(${dx + jitterX}px, ${dy + jitterY}px) scale(1.25) rotate(${Math.sin(p*50)*12}deg)`;
-              }
-
-              const sp = (p - 0.34) / 0.56;
-              pts.forEach(pt => {
-                const angles = [-0.65, 0.7, -0.1, 1.45, -1.2, 0.35, 2.2];
-                angles.forEach((ang, idx) => {
-                  const local = (sp - idx * 0.1) * 3.2;
-                  if (local > 0 && local < 1.3) {
-                    ctx.save();
-                    ctx.translate(pt.x, pt.y - 24);
-                    ctx.rotate(ang);
-                    const L = 68;
-                    ctx.strokeStyle = '#22d3ee';
-                    ctx.lineWidth = 10 * Math.max(0, 1.2 - local);
-                    ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(L, 0); ctx.stroke();
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.lineWidth = 4 * Math.max(0, 1.2 - local);
-                    ctx.beginPath(); ctx.moveTo(-L * 0.9, 0); ctx.lineTo(L * 0.9, 0); ctx.stroke();
-                    ctx.restore();
-                  }
-                });
-              });
-            } else if (p >= 0.9) {
-              validTargets.forEach(u => {
-                const tw = getWrap(u.side, u.slot);
-                if (tw) tw.classList.remove('knocked-air');
-              });
-              if (actorWrap) actorWrap.style.transform = '';
-            }
-            break;
-          }
-
-          // 2. ĐẠI TƯỚNG CÔNG LÝ: Thẻ nhảy lên chỉ thiên -> Đại Kiếm Hoàng Kim 190px giáng xuyên tâm nứt toạc đất!
+          // ĐẠI TƯỚNG CÔNG LÝ: Đại Kiếm Hoàng Kim Có Cánh (vfx_sky_sword) giáng từ trời cắm thẳng vào Hố Địa Chấn (vfx_earth_crater)!
           case 'sky_sword': {
             if (actorWrap) {
               const jump = Math.sin(Math.min(1, p * 1.8) * Math.PI);
-              actorWrap.style.transform = `translateY(${-22 * jump}px) scale(${1 + 0.25 * jump})`;
+              actorWrap.style.transform = `translateY(${-26 * jump}px) scale(${1 + 0.28 * jump})`;
             }
-            // Vòng ấn chú Hoàng Kim mở trên đầu mục tiêu
-            ctx.save();
-            ctx.translate(mainTo.x, mainTo.y + 12);
-            ctx.scale(1, 0.42);
-            ctx.strokeStyle = `rgba(253, 224, 71, ${Math.min(1, p * 2.5) * (1 - p * 0.3)})`;
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.stroke();
-            ctx.restore();
+            const drop = Math.min(1, p / 0.44);
+            const easeIn = drop * drop * drop;
+            if (p >= 0.42) {
+              const ep = (p - 0.42) / 0.58;
+              drawSprite(ctx, 'vfx_earth_crater', mainTo.x, mainTo.y + 22, 235, 165, 0, Math.min(1, (1 - ep) * 1.4));
+              drawShockwave(ctx, mainTo.x, mainTo.y + 16, 25 + ep * 195, 12 * (1 - ep), '#fef08a', 1 - ep, 0.52);
+            }
+            const swordY = -165 + (mainTo.y + 135) * easeIn;
+            const fadeOut = 1 - Math.max(0, (p - 0.78) / 0.22);
+            drawSprite(ctx, 'vfx_sky_sword', mainTo.x, swordY, 225, 255, 0, fadeOut);
+            if (p >= 0.44 && p < 0.78) {
+              const bp = (p - 0.44) / 0.34;
+              drawSprite(ctx, 'vfx_explosion_burst', mainTo.x, mainTo.y + 18, 130 + bp * 65, 130 + bp * 65, 0, 1 - bp);
+            }
+            break;
+          }
 
-            // Đại kiếm khổng lồ rơi xuống
-            const drop = Math.min(1, p / 0.48);
-            const sy = -130 + (mainTo.y + 125) * (drop * drop * drop);
-            ctx.save();
-            ctx.translate(mainTo.x, sy);
-            // Cột ánh sáng thần thánh bọc quanh kiếm
-            const beam = ctx.createLinearGradient(-34, 0, 34, 0);
-            beam.addColorStop(0, 'rgba(245,158,11,0)');
-            beam.addColorStop(0.5, `rgba(254,240,138,${0.65 * (1 - Math.max(0, p - 0.6) * 2)})`);
-            beam.addColorStop(1, 'rgba(245,158,11,0)');
-            ctx.fillStyle = beam;
-            ctx.fillRect(-34, -180, 68, 210);
+          // QUỶ KIẾM HẮC ÁM & CHIẾN THẦN VÔ SONG: Đại Quỷ Kiếm Cánh Dơi Dung Nham (vfx_demon_blade) & Chiến Rìu Đỏ (vfx_blood_axe) Nổ Toàn Sân!
+          case 'world_ender':
+          case 'halberd_conqueror': {
+            if (actorWrap && p < 0.88) {
+              const lp = Math.sin((p / 0.88) * Math.PI);
+              actorWrap.style.transform = `translate(${(zoneCX - from.x) * 0.76 * lp}px, ${(zoneCY - from.y) * 0.76 * lp - 18 * lp}px) scale(${1 + 0.34 * lp})`;
+            }
+            const drop = Math.min(1, p / 0.44);
+            if (p >= 0.40) {
+              const ep = (p - 0.40) / 0.60;
+              drawSprite(ctx, 'vfx_earth_crater', zoneCX, zoneCY + 16, W * 0.96, 210, 0, Math.min(1, (1 - ep) * 1.35));
+              // Mây lửa nổ Chibi bùng lên trên TỪNG thẻ địch ở cả 2 hàng!
+              pts.forEach((pt, idx) => {
+                const lp = Math.min(1, Math.max(0, (ep * 1.35) - (idx % 3) * 0.1));
+                if (lp > 0 && lp < 1) {
+                  drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 92 + lp * 48, 92 + lp * 48, idx * 0.6, 1 - lp);
+                }
+              });
+              drawShockwave(ctx, zoneCX, zoneCY, 30 + ep * W * 0.72, 14 * (1 - ep), '#ef4444', 1 - ep, 0.58);
+            }
+            const fade = 1 - Math.max(0, (p - 0.80) / 0.20);
+            if (vfx === 'world_ender') {
+              const sy = -150 + (zoneCY + 132) * (drop * drop);
+              drawSprite(ctx, 'vfx_demon_blade', zoneCX, sy, 295, 295, 0, fade);
+            } else {
+              drawWindCrescent(ctx, zoneCX, zoneCY, W * 0.46, p * Math.PI * 3.8, 36, '#dc2626', '#fde047', Math.sin(p * Math.PI));
+              drawSprite(ctx, 'vfx_blood_axe', zoneCX, zoneCY, 255, 255, p * Math.PI * 3.8, fade);
+            }
+            break;
+          }
 
-            // Lưỡi Đại Kiếm
-            ctx.fillStyle = '#fef9c3';
-            ctx.beginPath();
-            ctx.moveTo(0, 34); ctx.lineTo(-18, -75); ctx.lineTo(18, -75);
-            ctx.closePath(); ctx.fill();
-            ctx.fillStyle = '#f59e0b';
-            ctx.beginPath();
-            ctx.moveTo(0, 34); ctx.lineTo(0, -75); ctx.lineTo(18, -75);
-            ctx.closePath(); ctx.fill();
-            // Chắn kiếm đôi cánh vàng
-            ctx.fillStyle = '#fbbf24';
-            ctx.beginPath();
-            ctx.moveTo(-40, -84); ctx.lineTo(0, -72); ctx.lineTo(40, -84);
-            ctx.lineTo(32, -96); ctx.lineTo(0, -86); ctx.lineTo(-32, -96);
-            ctx.closePath(); ctx.fill();
-            ctx.fillRect(-6, -128, 12, 44);
-            ctx.beginPath(); ctx.arc(0, -132, 10, 0, Math.PI * 2); ctx.fill();
-            ctx.restore();
-
-            // Vết nứt đất & sóng xung kích vàng kim khi chạm đất
-            if (p >= 0.48) {
-              const ep = (p - 0.48) / 0.52;
-              for (let k = 0; k < 8; k++) {
-                const a = (k / 8) * Math.PI * 2 + 0.2;
-                ctx.strokeStyle = `rgba(254, 240, 138, ${1 - ep})`;
-                ctx.lineWidth = 4 * (1 - ep);
-                ctx.beginPath();
-                ctx.moveTo(mainTo.x, mainTo.y + 8);
-                ctx.lineTo(mainTo.x + Math.cos(a) * ep * 85, mainTo.y + 8 + Math.sin(a) * ep * 45);
-                ctx.stroke();
-              }
-              particles.forEach(pt => {
-                ctx.fillStyle = '#fde047';
-                ctx.beginPath();
-                ctx.arc(mainTo.x + pt.vx * ep, mainTo.y + pt.vy * ep - ep * 35, pt.sz * (1 - ep), 0, Math.PI * 2);
-                ctx.fill();
+          // TỀ THIÊN ĐẠI THÁNH: Gậy Như Ý Đầu Rồng Vàng (vfx_ruyi_staff) Phóng Khổng Lồ Xoay 360° Cuốn Lốc Toàn Bộ Sân Địch!
+          case 'monkey_cyclone': {
+            if (actorWrap && p < 0.88) {
+              const lp = Math.sin((p / 0.88) * Math.PI);
+              actorWrap.style.transform = `translate(${(zoneCX - from.x) * 0.78 * lp}px, ${(zoneCY - from.y) * 0.78 * lp}px) scale(${1 + 0.26 * lp})`;
+            }
+            if (p > 0.25 && p < 0.88) {
+              validTargets.forEach(u => { const tw = getWrap(u.side, u.slot); if (tw) tw.classList.add('knocked-air'); });
+            }
+            drawTempestGale(ctx, W, H, zoneCY, zoneH, p, '#facc15', '#fed7aa');
+            for (let k = 0; k < 2; k++) {
+              drawWindCrescent(ctx, zoneCX, zoneCY, W * 0.45, time * 16 + k * Math.PI, 32, '#f97316', '#fef08a', Math.sin(p * Math.PI));
+            }
+            const grow = Math.min(1, p * 2.5) * (1 - Math.max(0, (p - 0.82) / 0.18));
+            const staffW = W * 0.94 * (0.55 + 0.45 * grow);
+            drawSprite(ctx, 'vfx_ruyi_staff', zoneCX, zoneCY, staffW, staffW * 0.65, p * Math.PI * 7.5, Math.min(1, grow * 1.4));
+            if (p >= 0.45) {
+              const ep = (p - 0.45) / 0.55;
+              pts.forEach((pt, i) => {
+                if (i % 2 === 0) drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 88 + ep * 42, 88 + ep * 42, i, 1 - ep);
               });
             }
             break;
           }
 
-          // 3. NỮ CUNG BĂNG GIÁ & XẠ THỦ CHIM ƯNG: Đại Tiễn Đóng Băng / Đại Bàng Linh Hồn Bão Tên!
-          case 'ice_arrow': {
-            if (heroId === 'ung_nhan') {
-              // ĐẠI BÀNG LINH HỒN SẢI CÁNH BAY QUA TRÚT MƯA TÊN!
-              const fx = -60 + (W + 120) * Math.min(1, p * 1.35);
-              const fy = mainTo.y - 45;
-              ctx.save();
-              ctx.translate(fx, fy);
-              ctx.fillStyle = 'rgba(56, 189, 248, 0.85)';
-              ctx.beginPath();
-              ctx.moveTo(35, 0);
-              ctx.quadraticCurveTo(-10, -55, -70, -35);
-              ctx.quadraticCurveTo(-25, -5, -45, 0);
-              ctx.quadraticCurveTo(-25, 5, -70, 35);
-              ctx.quadraticCurveTo(-10, 55, 35, 0);
-              ctx.fill();
-              ctx.restore();
+          // ĐAO PHỦ HUYẾT PHỦ & CHIẾN VƯƠNG BẤT TỬ: Chiến Rìu Đỏ Khổng Lồ (vfx_blood_axe) Bổ Chéo Chẻ Đôi Bàn Cờ!
+          case 'guillotine_axe':
+          case 'rage_cleave': {
+            const tx = vfx === 'rage_cleave' ? avgX : mainTo.x;
+            const ty = vfx === 'rage_cleave' ? avgY : mainTo.y;
+            if (actorWrap) {
+              const jump = p < 0.45 ? Math.sin((p / 0.45) * Math.PI * 0.5) : Math.max(0, 1 - (p - 0.45) / 0.45);
+              actorWrap.style.transform = `translate(${(tx - from.x) * 0.72 * jump}px, ${(ty - from.y) * 0.72 * jump - jump * 75}px) scale(${1 + 0.3 * jump})`;
+            }
+            if (p >= 0.42) {
+              const ep = (p - 0.42) / 0.58;
+              drawSprite(ctx, 'vfx_earth_crater', tx, ty + 20, 210, 145, 0, 1 - ep);
+              pts.forEach(pt => drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 95 + ep * 50, 95 + ep * 50, 0, 1 - ep));
+            }
+            const swing = vfx === 'rage_cleave' ? p * Math.PI * 6 : (-1.2 + Math.min(1, p / 0.45) * 1.5);
+            const ay = vfx === 'rage_cleave' ? ty : ty - 90 * (1 - Math.min(1, p / 0.45));
+            drawSprite(ctx, 'vfx_blood_axe', tx, ay, 215, 215, swing, 1 - Math.max(0, (p - 0.8) * 5));
+            break;
+          }
 
-              // 18 mũi tên bạc trút xuống như mưa
-              if (p > 0.25) {
-                const rp = (p - 0.25) / 0.75;
-                for (let i = 0; i < 18; i++) {
-                  const prog = Math.min(1, Math.max(0, rp * 1.8 - (i % 6) * 0.12));
-                  if (prog <= 0 || prog >= 1) continue;
-                  const ox = (i - 9) * 7;
-                  const sx = mainTo.x + ox - 35;
-                  const sy = mainTo.y - 140;
-                  const ex = mainTo.x + ox * 0.6;
-                  const ey = mainTo.y + (i % 3 - 1) * 12;
-                  const cx = sx + (ex - sx) * prog;
-                  const cy = sy + (ey - sy) * prog;
-                  ctx.strokeStyle = '#bae6fd';
-                  ctx.lineWidth = 3;
-                  ctx.beginPath(); ctx.moveTo(cx - 8, cy - 22); ctx.lineTo(cx, cy); ctx.stroke();
-                }
+          // =========================================================================
+          // 2. NHÓM RỒNG LỬA CHIBI, HỎA THẦN THIÊN THẠCH, TÊN LỬA CÁ MẬP & BÃO ĐẠN LỬA
+          // =========================================================================
+
+          // LONG NỮ HỎA DIỆM & THẦN QUYỀN HỘ PHÁP: Triệu Hồi Cự Long Lửa Chibi (vfx_fire_dragon) Lao Vút Khè Biển Lửa Toàn Sân!
+          case 'flame_dragon_dive':
+          case 'dragon_kick': {
+            const targetX = vfx === 'flame_dragon_dive' ? zoneCX : avgX;
+            const targetY = vfx === 'flame_dragon_dive' ? mainTo.y : avgY;
+            const fly = Math.min(1, p / 0.56);
+            const dx = from.x + (targetX - from.x) * fly;
+            const dy = from.y + (targetY - from.y) * fly;
+
+            if (actorWrap && vfx === 'dragon_kick' && p < 0.75) {
+              const rush = Math.sin((p / 0.75) * Math.PI);
+              actorWrap.style.transform = `translate(${(mainTo.x - from.x) * 0.78 * rush}px, ${(mainTo.y - from.y) * 0.78 * rush}px) scale(${1 + 0.3 * rush})`;
+            }
+
+            if (p >= 0.36) {
+              const ep = (p - 0.36) / 0.64;
+              drawSprite(ctx, 'vfx_earth_crater', targetX, targetY + 18, vfx === 'flame_dragon_dive' ? W * 0.94 : 195, 160, 0, Math.min(1, (1 - ep) * 1.3));
+              pts.forEach((pt, i) => {
+                const lp = Math.min(1, Math.max(0, ep * 1.4 - i * 0.08));
+                if (lp > 0) drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 98 + lp * 46, 98 + lp * 46, i * 0.5, 1 - lp);
+              });
+            }
+            const dragSz = vfx === 'flame_dragon_dive' ? 250 : 215;
+            const fade = 1 - Math.max(0, (p - 0.78) / 0.22);
+            drawSprite(ctx, 'vfx_fire_dragon', dx, dy - 10, dragSz, dragSz, 0, fade, dx > W * 0.52);
+            break;
+          }
+
+          // TIỂU YÊU HỎA NGỤC, NỮ THẦN THÁI DƯƠNG & CHIẾN BINH BẤT KHUẤT: Quái Vật Thiên Thạch Hỏa Thần Chibi (vfx_fire_golem) Giáng Trần!
+          case 'inferno_meteor':
+          case 'solar_flare': {
+            if (heroId === 'chien_than' && actorWrap && p < 0.78) {
+              const up = p < 0.42 ? (p / 0.42) : (1 - (p - 0.42) / 0.36);
+              actorWrap.style.transform = `translate(${(zoneCX - from.x) * 0.7 * up}px, ${-220 * up}px) scale(${1 + 0.3 * up})`;
+            }
+            if (p < 0.48) {
+              const fp = p / 0.48;
+              const mx = zoneCX + 120 * (1 - fp);
+              const my = avgY - 220 * (1 - fp);
+              drawSprite(ctx, 'vfx_fire_golem', mx, my, 195 + fp * 35, 195 + fp * 35, 0, 1);
+            } else {
+              const ep = (p - 0.48) / 0.52;
+              drawSprite(ctx, 'vfx_earth_crater', zoneCX, avgY + 18, W * 0.94, 185, 0, Math.min(1, (1 - ep) * 1.4));
+              pts.forEach((pt, idx) => {
+                drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 110 + ep * 58, 110 + ep * 58, idx * 0.7, 1 - ep);
+              });
+              drawSprite(ctx, 'vfx_fire_golem', zoneCX, avgY - 6, 190 * (1 - ep * 0.4), 190 * (1 - ep * 0.4), 0, 1 - ep * 1.2);
+              drawShockwave(ctx, zoneCX, avgY, 28 + ep * W * 0.7, 14 * (1 - ep), '#fde047', 1 - ep, 0.55);
+            }
+            break;
+          }
+
+          // PHÁO THỦ TÊN LỬA & NỮ HOÀNG HẢI TẶC: Đầu Đạn Cá Mập Cười Nhe Răng (vfx_shark_rocket) -> Đám Mây Lửa Nổ Chibi (vfx_explosion_burst) Toàn Sân!
+          case 'mega_rocket':
+          case 'bullet_time_cone': {
+            if (vfx === 'mega_rocket') {
+              if (p < 0.46) {
+                const fp = p / 0.46;
+                const rx = from.x + (zoneCX - from.x) * fp;
+                const ry = from.y + (zoneCY - from.y) * fp;
+                const ang = Math.atan2(zoneCY - from.y, zoneCX - from.x);
+                drawSprite(ctx, 'vfx_shark_rocket', rx, ry, 185, 185, ang, 1);
+              } else {
+                const ep = (p - 0.46) / 0.54;
+                drawSprite(ctx, 'vfx_earth_crater', zoneCX, zoneCY + 18, W * 0.94, 195, 0, 1 - ep);
+                // Nấm lửa nổ Chibi trung tâm siêu to + 6 vụ nổ con trên từng thẻ địch!
+                pts.forEach((pt, i) => {
+                  drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 102 + ep * 45, 102 + ep * 45, i, 1 - ep);
+                });
+                drawSprite(ctx, 'vfx_explosion_burst', zoneCX, zoneCY - 8, 225 + ep * 85, 225 + ep * 85, 0, Math.min(1, (1 - ep) * 1.25));
+                drawShockwave(ctx, zoneCX, zoneCY, 30 + ep * W * 0.72, 14 * (1 - ep), '#ec4899', 1 - ep, 0.62);
               }
             } else {
-              // NỮ CUNG BĂNG GIÁ: Hiện cánh cung băng lớn + Bắn Đại Tiễn Pha Lê đóng băng cả cột!
-              const ang = Math.atan2(mainTo.y - from.y, mainTo.x - from.x);
-              if (p < 0.35) {
-                ctx.save();
-                ctx.translate(from.x, from.y);
-                ctx.rotate(ang);
-                ctx.strokeStyle = '#7dd3fc';
-                ctx.lineWidth = 5;
-                ctx.beginPath(); ctx.arc(-6, 0, 38, -1.2, 1.2); ctx.stroke();
-                ctx.restore();
+              // NỮ HOÀNG HẢI TẶC: Quạt nón 12 quả đạn pháo & tên lửa Chibi bay rợp trời -> Nổ đám mây lửa khắp 6 ô!
+              const dir = actor.side === 'ally' ? -1 : 1;
+              for (let wave = 0; wave < 4; wave++) {
+                const wp = (p * 1.85 - wave * 0.16);
+                if (wp > 0 && wp < 1) {
+                  for (let b = -2; b <= 2; b++) {
+                    const spread = b * 0.24;
+                    const dist = 24 + wp * (H * 0.68);
+                    const bx = from.x + Math.sin(spread) * dist;
+                    const by = from.y + dir * Math.cos(spread) * dist;
+                    const ang = Math.atan2(dir * Math.cos(spread), Math.sin(spread));
+                    drawSprite(ctx, (wave + b) % 2 === 0 ? 'vfx_sun_bolt' : 'vfx_shark_rocket', bx, by, 76, 76, ang, 1);
+                  }
+                }
               }
-              const fly = Math.min(1, Math.max(0, (p - 0.12) / 0.42));
-              const ax = from.x + (mainTo.x - from.x) * fly;
-              const ay = from.y + (mainTo.y - from.y) * fly;
-
-              if (p < 0.62) {
-                ctx.save();
-                ctx.translate(ax, ay);
-                ctx.rotate(ang);
-                const tail = ctx.createLinearGradient(-110, 0, 20, 0);
-                tail.addColorStop(0, 'rgba(56,189,248,0)');
-                tail.addColorStop(1, 'rgba(224,242,254,0.95)');
-                ctx.fillStyle = tail;
-                ctx.fillRect(-110, -10, 120, 20);
-                ctx.fillStyle = '#ffffff';
-                ctx.beginPath();
-                ctx.moveTo(38, 0); ctx.lineTo(-8, -18); ctx.lineTo(4, 0); ctx.lineTo(-8, 18);
-                ctx.closePath(); ctx.fill();
-                ctx.restore();
-              }
-
-              if (p >= 0.48) {
-                const ep = (p - 0.48) / 0.52;
-                pts.forEach(pt => {
-                  for (let k = 0; k < 8; k++) {
-                    const a = (k / 8) * Math.PI * 2;
-                    ctx.save();
-                    ctx.translate(pt.x + Math.cos(a) * (10 + ep * 36), pt.y + Math.sin(a) * (10 + ep * 36));
-                    ctx.rotate(a);
-                    ctx.fillStyle = `rgba(186, 230, 253, ${1 - ep})`;
-                    ctx.beginPath();
-                    ctx.moveTo(22, 0); ctx.lineTo(0, -8); ctx.lineTo(-6, 0); ctx.lineTo(0, 8);
-                    ctx.closePath(); ctx.fill();
-                    ctx.restore();
+              if (p >= 0.38) {
+                const ep = (p - 0.38) / 0.62;
+                pts.forEach((pt, idx) => {
+                  const lp = (ep * 1.4 - (idx % 3) * 0.14);
+                  if (lp > 0 && lp < 1) {
+                    drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 96 + lp * 44, 96 + lp * 44, idx, 1 - lp);
                   }
                 });
               }
@@ -589,854 +811,417 @@ window.VFX = (() => {
             break;
           }
 
-          // 4. TRINH SÁT NẤM ĐỘC: Quăng 3 quả Nấm Độc nảy 2 nhịp rồi nổ mây độc khổng lồ!
-          case 'mushroom_bomb': {
-            const offsets = [-20, 0, 20];
-            if (p < 0.52) {
-              const t = p / 0.52;
-              offsets.forEach((ox, i) => {
-                const lt = Math.min(1, Math.max(0, t * 1.15 - i * 0.07));
-                const mx = from.x + (mainTo.x + ox - from.x) * lt;
-                // Quỹ đạo nảy 2 nhịp cực vui mắt
-                const bounce = Math.abs(Math.sin(lt * Math.PI * 2)) * -52 * (1 - lt * 0.35);
-                const my = from.y + (mainTo.y - from.y) * lt + bounce;
-                const swell = lt > 0.8 ? 1 + (lt - 0.8) * 2.2 : 1;
-                ctx.save();
-                ctx.translate(mx, my);
-                ctx.scale(swell, swell);
-                ctx.rotate(lt * 7);
-                ctx.globalCompositeOperation = 'source-over';
-                ctx.fillStyle = '#fef3c7';
-                ctx.fillRect(-6, 0, 12, 13);
-                ctx.fillStyle = '#9333ea';
-                ctx.beginPath(); ctx.arc(0, 2, 16, Math.PI, 0); ctx.fill();
-                ctx.fillStyle = '#4ade80';
-                ctx.beginPath(); ctx.arc(-6, -5, 3.5, 0, 7); ctx.arc(6, -6, 4, 0, 7); ctx.arc(0, -10, 2.8, 0, 7); ctx.fill();
-                ctx.restore();
+          // =========================================================================
+          // 3. NHÓM BĂNG TUYẾT CHIBI: HOA SEN BĂNG 3D & ĐẠI TIỄN PHA LÊ VẼ TAY
+          // =========================================================================
+
+          // TUYỆT SẮC BĂNG VŨ, PHÙ THỦY BĂNG & HỘ VỆ KHIÊN BĂNG: Đóa Hoa Sen Băng & Núi Băng Pha Lê Chibi (vfx_ice_lotus)!
+          case 'blizzard_lotus':
+          case 'frozen_tomb_spikes':
+          case 'glacial_fissure_shield': {
+            drawFrostScreenRim(ctx, W, H, Math.sin(p * Math.PI) * 0.85);
+            const grow = Math.sin(Math.min(1, p * 1.7) * Math.PI * 0.5) * (1 - Math.max(0, (p - 0.78) / 0.22));
+
+            if (vfx === 'glacial_fissure_shield') {
+              const wallY = actor.side === 'ally' ? H * 0.53 : H * 0.47;
+              [-W * 0.31, 0, W * 0.31].forEach(ox => {
+                drawSprite(ctx, 'vfx_ice_lotus', W / 2 + ox, wallY, 138 * grow, 138 * grow, 0, Math.min(1, grow * 1.3));
               });
+              pts.forEach(pt => drawSprite(ctx, 'vfx_holy_wings', pt.x, pt.y, 92, 92, 0, Math.sin(p * Math.PI) * 0.85));
             } else {
-              const ep = (p - 0.52) / 0.48;
-              for (let i = 0; i < 16; i++) {
-                const a = (i / 16) * Math.PI * 2 + ep * 1.5;
-                const r = ep * 68;
-                ctx.beginPath();
-                ctx.arc(mainTo.x + Math.cos(a) * r, mainTo.y + Math.sin(a) * r * 0.75, 18 * (1 - ep * 0.55), 0, Math.PI * 2);
-                ctx.fillStyle = i % 2 === 0 ? `rgba(74, 222, 128, ${0.8 * (1 - ep)})` : `rgba(168, 85, 247, ${0.8 * (1 - ep)})`;
-                ctx.fill();
+              if (vfx === 'blizzard_lotus') {
+                // Đại Liên Hoa Băng khổng lồ nở giữa sân + cụm băng pha lê dưới chân toàn bộ 6 địch!
+                drawSprite(ctx, 'vfx_ice_lotus', zoneCX, zoneCY, 285 * (0.55 + 0.45 * grow), 285 * (0.55 + 0.45 * grow), 0, Math.min(1, grow * 1.25));
+              }
+              pts.forEach((pt) => {
+                const sz = vfx === 'frozen_tomb_spikes' ? 132 : 104;
+                drawSprite(ctx, 'vfx_ice_lotus', pt.x, pt.y + 8, sz * grow, sz * grow, 0, Math.min(1, grow * 1.35));
+              });
+              drawShockwave(ctx, zoneCX, zoneCY, p * W * 0.68, 10 * (1 - p), '#e0f2fe', 1 - p, 0.6);
+            }
+
+            // 36 bông tuyết pha lê xoay lấp lánh khắp sân
+            particles.slice(0, 36).forEach((f, idx) => {
+              const fp = (p * 1.5 + f.seed) % 1;
+              const fx = ((f.nx * W + fp * 110) % (W + 30)) - 15;
+              const fy = (zoneCY - zoneH * 0.7) + fp * (zoneH * 1.5);
+              drawSnowflake(ctx, fx, fy, 4.5 + (idx % 3) * 2.5, time * 5 + idx, Math.sin(p * Math.PI));
+            });
+            break;
+          }
+
+          // NỮ CUNG BĂNG GIÁ & XẠ THỦ CHIM ƯNG: Đại Tiễn Pha Lê (vfx_ice_arrow) / Đại Bàng Sấm Sét (vfx_thunder_phoenix)!
+          case 'ice_arrow': {
+            if (heroId === 'ung_nhan') {
+              const fly = Math.min(1, p / 0.56);
+              const bx = from.x + (mainTo.x - from.x) * fly;
+              const by = from.y - 60 * Math.sin(fly * Math.PI) + (mainTo.y - from.y) * fly;
+              drawTempestGale(ctx, W, H, mainTo.y, 150, p, '#60a5fa', '#f8fafc');
+              drawSprite(ctx, 'vfx_thunder_phoenix', bx, by, 215, 215, 0, 1 - Math.max(0, (p - 0.78) * 4.5));
+              if (p >= 0.45) {
+                const ep = (p - 0.45) / 0.55;
+                drawShockwave(ctx, mainTo.x, mainTo.y, 20 + ep * 160, 10 * (1 - ep), '#93c5fd', 1 - ep, 0.68);
+              }
+            } else {
+              drawFrostScreenRim(ctx, W, H, Math.sin(p * Math.PI) * 0.8);
+              const ang = Math.atan2(avgY - from.y, avgX - from.x);
+              if (p < 0.52) {
+                const fly = Math.min(1, p / 0.46);
+                const ax = from.x + (avgX - from.x) * fly;
+                const ay = from.y + (avgY - from.y) * fly;
+                // Đại Tiễn Băng Pha Lê Chibi khổng lồ 190px (thay sạch hoàn toàn thanh chữ nhật xanh cũ!)
+                drawSprite(ctx, 'vfx_ice_arrow', ax, ay, 195, 195, ang, 1);
+              }
+              if (p >= 0.44) {
+                const ep = (p - 0.44) / 0.56;
+                const grow = Math.sin(Math.min(1, ep * 2.2) * Math.PI * 0.5) * (1 - Math.max(0, ep - 0.7) * 3);
+                pts.forEach(pt => {
+                  drawSprite(ctx, 'vfx_ice_lotus', pt.x, pt.y + 8, 140 * grow, 140 * grow, 0, 1);
+                  drawShockwave(ctx, pt.x, pt.y, 20 + ep * 135, 8 * (1 - ep), '#bae6fd', 1 - ep, 0.7);
+                });
               }
             }
             break;
           }
 
-          // 5. TIỂU THƯ ÁNH SÁNG: Tụ cầu lăng kính + Khóa tâm ngắm đỏ + Đại Pháo Cầu Vồng Tối Thượng!
-          case 'rainbow_laser': {
-            const ang = Math.atan2(mainTo.y - from.y, mainTo.x - from.x);
-            // Quả cầu tụ sáng ở đầu trượng
-            ctx.beginPath();
-            ctx.arc(from.x, from.y - 12, 14 + Math.sin(p * 20) * 5, 0, Math.PI * 2);
-            ctx.fillStyle = '#fef08a';
-            ctx.fill();
+          // =========================================================================
+          // 4. NHÓM VÒI RỒNG GIÓ ANIME, LÔI ĐIỂU PHƯỢNG HOÀNG & BÀN TAY HỎA TIỄN
+          // =========================================================================
 
-            ctx.save();
-            ctx.translate(from.x, from.y - 12);
-            ctx.rotate(ang);
-            if (p < 0.34) {
-              ctx.strokeStyle = '#fb7185';
-              ctx.lineWidth = 2.5;
-              ctx.setLineDash([8, 5]);
-              ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(460, 0); ctx.stroke();
-            } else {
-              const lp = (p - 0.34) / 0.66;
-              const w = Math.sin(lp * Math.PI) * 54 + 6;
-              const grad = ctx.createLinearGradient(0, -w, 0, w);
-              grad.addColorStop(0, 'rgba(236,72,153,0)');
-              grad.addColorStop(0.18, 'rgba(244,114,182,0.85)');
-              grad.addColorStop(0.35, 'rgba(250,204,21,0.95)');
-              grad.addColorStop(0.5, 'rgba(255,255,255,1)');
-              grad.addColorStop(0.65, 'rgba(56,189,248,0.95)');
-              grad.addColorStop(0.82, 'rgba(168,85,247,0.85)');
-              grad.addColorStop(1, 'rgba(168,85,247,0)');
-              ctx.fillStyle = grad;
-              ctx.fillRect(0, -w, 500, w * 2);
+          // KIẾM KHÁCH PHONG BA, KIẾM THÁNH & HUYẾT VŨ ĐAO KHÁCH: Vòi Rồng Gió Anime Chibi (vfx_wind_tornado)!
+          case 'tornado_slash':
+          case 'alpha_strike':
+          case 'death_lotus_daggers': {
+            if (vfx === 'tornado_slash') {
+              const flyP = Math.min(1, p / 0.38);
+              const tx = from.x + (avgX - from.x) * flyP;
+              const ty = from.y + (avgY - from.y) * flyP;
+              drawTempestGale(ctx, W, H, avgY, zoneH, p, '#22d3ee', '#ecfeff');
+              const sway = Math.sin(time * 18) * 10;
+              drawSprite(ctx, 'vfx_wind_tornado', tx + sway, ty - 12, 225, 255, Math.sin(time * 12) * 0.08, 1 - Math.max(0, (p - 0.84) * 6));
 
-              // Vòng sóng quang học ở họng pháo
-              ctx.strokeStyle = '#ffffff';
-              ctx.lineWidth = 4;
-              ctx.beginPath();
-              ctx.ellipse(16, 0, 10, w * 0.85, 0, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-            ctx.restore();
-            break;
-          }
-
-          // 6. THẦN BÀI MA THUẬT: Vòng xoay tráo 3 lá bài Đỏ - Vàng - Xanh trên đầu -> Phi nổ Lửa / Sét / Băng!
-          case 'destiny_cards': {
-            const cols = ['#ef4444', '#facc15', '#38bdf8'];
-            if (p < 0.32) {
-              // Xòe quạt 3 lá bài lấp lánh trên đầu Thần Bài
-              const sp = p / 0.32;
-              cols.forEach((c, i) => {
-                ctx.save();
-                ctx.translate(from.x + (i - 1) * 26 * sp, from.y - 46);
-                ctx.rotate((i - 1) * 0.35 * sp);
-                ctx.fillStyle = c;
-                ctx.fillRect(-12, -18, 24, 36);
-                ctx.strokeStyle = '#ffffff';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(-12, -18, 24, 36);
-                ctx.restore();
-              });
-            } else {
-              const fp = (p - 0.32) / 0.68;
-              pts.slice(0, 3).forEach((pt, idx) => {
-                const col = cols[idx % 3];
-                const t = Math.min(1, Math.max(0, fp * 1.45 - idx * 0.1));
-                const cx = from.x + (pt.x - from.x) * t + Math.sin(t * Math.PI) * (idx - 1) * 52;
-                const cy = (from.y - 40) + (pt.y - (from.y - 40)) * t;
-                if (t < 1) {
-                  ctx.save();
-                  ctx.translate(cx, cy);
-                  ctx.rotate(t * 14);
-                  ctx.fillStyle = col;
-                  ctx.fillRect(-11, -16, 22, 32);
-                  ctx.strokeStyle = '#fff';
-                  ctx.lineWidth = 2;
-                  ctx.strokeRect(-11, -16, 22, 32);
-                  ctx.restore();
-                } else {
-                  const ep = Math.min(1, (fp - 0.55) * 2.2);
-                  ctx.beginPath();
-                  ctx.arc(pt.x, pt.y, 12 + ep * 48, 0, Math.PI * 2);
-                  ctx.fillStyle = col;
-                  ctx.globalAlpha = Math.max(0, 0.8 - ep * 0.8);
-                  ctx.fill();
-                  ctx.globalAlpha = 1;
+              if (p > 0.30 && p < 0.90) {
+                validTargets.forEach(u => { const tw = getWrap(u.side, u.slot); if (tw) tw.classList.add('knocked-air'); });
+                if (actorWrap) {
+                  const dx = (avgX - from.x) * 0.78 + Math.sin(p * 68) * 24;
+                  const dy = (avgY - from.y) * 0.78 - 26 + Math.cos(p * 60) * 15;
+                  actorWrap.style.transform = `translate(${dx}px, ${dy}px) scale(1.26) rotate(${Math.sin(p * 52) * 14}deg)`;
+                }
+                const sp = (p - 0.30) / 0.60;
+                [-0.6, 0.65, -0.05, 1.35, -1.2, 0.4, 2.2].forEach((ang, idx) => {
+                  const local = (sp - idx * 0.09) * 3.0;
+                  if (local > 0 && local < 1.15) {
+                    drawWindCrescent(ctx, avgX, avgY - 20, 118, ang, 28, '#22d3ee', '#ffffff', 1.15 - local);
+                  }
+                });
+              }
+            } else if (vfx === 'alpha_strike') {
+              if (actorWrap) actorWrap.style.opacity = p < 0.84 ? '0.06' : '1';
+              drawTempestGale(ctx, W, H, zoneCY, zoneH, p, '#34d399', '#ecfdf5');
+              pts.forEach((pt, idx) => {
+                const lp = (p * 1.7 - idx * 0.22);
+                if (lp > 0 && lp < 1) {
+                  drawSprite(ctx, 'vfx_wind_tornado', pt.x, pt.y - 8, 138, 155, 0, Math.sin(lp * Math.PI));
+                  drawWindCrescent(ctx, pt.x, pt.y, 92, idx % 2 === 0 ? -0.65 : 0.65, 26, '#34d399', '#ffffff', 1 - lp);
                 }
               });
-            }
-            break;
-          }
-
-          // 7. SÁT THỦ ẢNH VŨ: Tàng hình hóa 2 Phân Thân Bóng Đen lao chéo + Phi tiêu + Khắc Chữ X Đỏ Máu phát nổ!
-          case 'death_mark_x': {
-            if (actorWrap) actorWrap.style.opacity = p < 0.82 ? '0.2' : '1';
-            // 2 Bóng đen phân thân lao chụm từ 2 góc sân vào mục tiêu!
-            if (p < 0.45) {
-              const dp = p / 0.45;
-              [mainTo.x - 110, mainTo.x + 110].forEach(sx => {
-                const sy = mainTo.y + (actor.side === 'ally' ? 95 : -95);
-                const cx = sx + (mainTo.x - sx) * dp;
-                const cy = sy + (mainTo.y - sy) * dp;
-                ctx.globalCompositeOperation = 'source-over';
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-                ctx.strokeStyle = '#f43f5e';
-                ctx.lineWidth = 2.5;
-                ctx.fillRect(cx - 22, cy - 26, 44, 52);
-                ctx.strokeRect(cx - 22, cy - 26, 44, 52);
-              });
-              ctx.globalCompositeOperation = 'lighter';
-            }
-            // Khắc Dấu Ấn Chữ X Đỏ Rực + Phi tiêu xoay quanh
-            if (p >= 0.32) {
-              const xp = Math.min(1, (p - 0.32) / 0.32);
-              const r = 44;
-              ctx.save();
-              ctx.translate(mainTo.x, mainTo.y);
-              const pulse = p > 0.68 ? 1 + Math.sin(p * 40) * 0.22 : 1;
-              ctx.scale(pulse, pulse);
-              ctx.strokeStyle = '#e11d48';
-              ctx.lineWidth = 11 * (1 - Math.max(0, p - 0.8) * 4);
-              ctx.lineCap = 'round';
-              ctx.beginPath();
-              ctx.moveTo(-r, -r); ctx.lineTo(-r + 2 * r * xp, -r + 2 * r * xp);
-              ctx.moveTo(r, -r);  ctx.lineTo(r - 2 * r * xp, -r + 2 * r * xp);
-              ctx.stroke();
-              ctx.strokeStyle = '#ffe4e6';
-              ctx.lineWidth = 3.5 * (1 - Math.max(0, p - 0.8) * 4);
-              ctx.stroke();
-              ctx.restore();
-            }
-            if (p > 0.72) {
-              const ep = (p - 0.72) / 0.28;
-              particles.forEach(pt => {
-                ctx.fillStyle = '#fb7185';
-                ctx.beginPath();
-                ctx.arc(mainTo.x + pt.vx * ep * 1.2, mainTo.y + pt.vy * ep * 1.2, pt.sz * (1 - ep), 0, Math.PI * 2);
-                ctx.fill();
-              });
-            }
-            break;
-          }
-
-          // 8. CẬU BÉ THỜI GIAN: Thẻ lướt ngược về Bóng Hologram giữa sân + Vòm Đồng Hồ La Mã nổ tung!
-          case 'chrono_rewind': {
-            const cx = W / 2;
-            const cy = actor.side === 'ally' ? H * 0.26 : H * 0.72;
-            if (actorWrap && p > 0.25 && p < 0.78) {
-              const lp = Math.sin(((p - 0.25) / 0.53) * Math.PI);
-              actorWrap.style.transform = `translate(${(cx - from.x) * 0.75 * lp}px, ${(cy - from.y) * 0.75 * lp}px) scale(${1 + 0.28 * lp})`;
-            }
-            const rad = 64 + p * 34;
-            ctx.save();
-            ctx.translate(cx, cy);
-            // Vòm năng lượng xanh ngọc
-            const dome = ctx.createRadialGradient(0, 0, 8, 0, 0, rad);
-            dome.addColorStop(0, `rgba(204, 251, 241, ${0.45 * Math.sin(p * Math.PI)})`);
-            dome.addColorStop(0.7, `rgba(45, 212, 191, ${0.55 * (1 - p * 0.5)})`);
-            dome.addColorStop(1, 'rgba(13, 148, 136, 0)');
-            ctx.fillStyle = dome;
-            ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
-
-            ctx.strokeStyle = `rgba(153, 246, 228, ${1 - p * 0.35})`;
-            ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
-            ctx.beginPath(); ctx.arc(0, 0, rad * 0.72, 0, Math.PI * 2); ctx.stroke();
-
-            for (let h = 0; h < 12; h++) {
-              const a = (h / 12) * Math.PI * 2;
-              ctx.beginPath();
-              ctx.moveTo(Math.cos(a) * (rad - 12), Math.sin(a) * (rad - 12));
-              ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-              ctx.stroke();
-            }
-            // 2 Kim đồng hồ quay ngược siêu tốc
-            const h1 = -p * Math.PI * 7;
-            const h2 = -p * Math.PI * 2.5;
-            ctx.lineWidth = 5;
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(h1) * (rad - 14), Math.sin(h1) * (rad - 14)); ctx.stroke();
-            ctx.lineWidth = 3.5;
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(h2) * (rad * 0.52), Math.sin(h2) * (rad * 0.52)); ctx.stroke();
-            ctx.restore();
-            break;
-          }
-
-          // 9. DIANA HUYẾT NGUYỆT: Thẻ lao vào tâm sân + Mặt Trăng Máu + Lưỡi Trăng Khuyết 360° & 3 Cầu Trăng!
-          case 'blood_moon': {
-            const cx = W / 2;
-            const cy = actor.side === 'ally' ? H * 0.26 : H * 0.72;
-            if (actorWrap && p < 0.85) {
-              const lp = Math.sin((p / 0.85) * Math.PI);
-              actorWrap.style.transform = `translate(${(cx - from.x) * 0.72 * lp}px, ${(cy - from.y) * 0.72 * lp}px) scale(${1 + 0.26 * lp})`;
-            }
-            // Trăng máu khổng lồ phía sau
-            ctx.beginPath();
-            ctx.arc(cx, cy - 15, 58, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(225, 29, 72, ${0.42 * Math.sin(p * Math.PI)})`;
-            ctx.fill();
-
-            // Lưỡi liềm Huyết Nguyệt xoay chém 360 độ
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(p * Math.PI * 3.2);
-            const sc = 0.75 + p * 0.85;
-            ctx.scale(sc, sc);
-            ctx.fillStyle = `rgba(251, 113, 133, ${1 - p * 0.45})`;
-            ctx.beginPath();
-            ctx.arc(0, 0, 82, 0, Math.PI * 1.25);
-            ctx.arc(-14, -10, 72, Math.PI * 1.2, 0.05, true);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-
-            // 3 Quả cầu trăng tím xoay quanh & cánh hoa huyết nguyệt bay tung
-            for (let i = 0; i < 3; i++) {
-              const a = p * 12 + (i * Math.PI * 2) / 3;
-              ctx.beginPath();
-              ctx.arc(cx + Math.cos(a) * 44, cy + Math.sin(a) * 28, 9, 0, Math.PI * 2);
-              ctx.fillStyle = '#f0abfc';
-              ctx.fill();
-            }
-            particles.slice(0, 22).forEach(pt => {
-              ctx.fillStyle = '#f43f5e';
-              ctx.beginPath();
-              ctx.ellipse(cx + pt.vx * p * 1.3, cy + pt.vy * p * 1.1, 6, 3, pt.a + p * 5, 0, Math.PI * 2);
-              ctx.fill();
-            });
-            break;
-          }
-
-          // 10. HỒ LY LỬA THIÊNG: Trái Tim Pha Lê Hồng Mê Hoặc + 3 Cầu Lửa Hồ Ly xoắn ốc + Dải Hút Máu!
-          case 'charm_foxfire': {
-            const fp = Math.min(1, p / 0.5);
-            const hx = from.x + (mainTo.x - from.x) * fp;
-            const hy = from.y + (mainTo.y - from.y) * fp;
-            if (p < 0.62) {
-              ctx.save();
-              ctx.translate(hx, hy);
-              ctx.scale(1.3 + Math.sin(p * 25) * 0.2, 1.3 + Math.sin(p * 25) * 0.2);
-              ctx.fillStyle = '#f472b6';
-              ctx.font = '900 32px sans-serif';
-              ctx.textAlign = 'center';
-              ctx.fillText('❤', 0, 10);
-              ctx.restore();
-            }
-            // 3 Ngọn lửa hồ ly xanh ngọc uốn lượn
-            pts.forEach((pt, idx) => {
-              const op = Math.min(1, Math.max(0, (p - 0.14) / 0.52));
-              const wave = Math.sin(op * Math.PI * 3 + idx * 2) * 24 * (1 - op);
-              const ox = from.x + (pt.x - from.x) * op + wave;
-              const oy = from.y + (pt.y - from.y) * op;
-              ctx.fillStyle = '#38bdf8';
-              ctx.beginPath(); ctx.arc(ox, oy, 11, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#ffffff';
-              ctx.beginPath(); ctx.arc(ox, oy, 5, 0, Math.PI * 2); ctx.fill();
-            });
-            // Hút linh lực xanh lá bay ngược về Hồ Ly ở cuối chiêu!
-            if (p > 0.62) {
-              const dp = (p - 0.62) / 0.38;
-              pts.forEach(pt => {
-                const lx = pt.x + (from.x - pt.x) * dp;
-                const ly = pt.y + (from.y - pt.y) * dp;
-                ctx.fillStyle = '#4ade80';
-                ctx.beginPath(); ctx.arc(lx, ly, 7, 0, Math.PI * 2); ctx.fill();
-              });
-            }
-            break;
-          }
-
-          // 11. TINH LINH TINH TÚ: Sao Băng Hoàng Kim rơi chéo từ đỉnh trời + Cột Thánh Quang hồi máu toàn đội!
-          case 'starlight_wish': {
-            pts.forEach((pt, idx) => {
-              const sp = Math.min(1, Math.max(0, p * 1.35 - idx * 0.05));
-              // Sao băng vàng rơi xuống từng thẻ đồng đội
-              if (sp < 0.45) {
-                const fall = sp / 0.45;
-                const sx = pt.x - 45 * (1 - fall);
-                const sy = pt.y - 160 * (1 - fall);
-                ctx.fillStyle = '#fef08a';
-                ctx.font = '900 28px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('★', sx, sy);
-              } else {
-                const bp = (sp - 0.45) / 0.55;
-                const alpha = Math.sin(bp * Math.PI);
-                const grad = ctx.createLinearGradient(pt.x, pt.y - 150, pt.x, pt.y + 35);
-                grad.addColorStop(0, 'rgba(254, 240, 138, 0)');
-                grad.addColorStop(0.5, `rgba(250, 204, 21, ${alpha * 0.75})`);
-                grad.addColorStop(1, `rgba(74, 222, 128, ${alpha * 0.9})`);
-                ctx.fillStyle = grad;
-                ctx.fillRect(pt.x - 28, pt.y - 150, 56, 185);
-
-                // Vòng hào quang dưới chân & chữ thập xanh bay lên
-                ctx.strokeStyle = `rgba(74, 222, 128, ${1 - bp})`;
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.ellipse(pt.x, pt.y + 24, 34 * bp + 10, 12 * bp + 4, 0, 0, Math.PI * 2);
-                ctx.stroke();
-
-                ctx.fillStyle = '#86efac';
-                ctx.font = '900 18px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('✚', pt.x - 14, pt.y + 10 - bp * 45);
-                ctx.fillText('✚', pt.x + 15, pt.y + 22 - bp * 52);
+            } else {
+              if (actorWrap && p < 0.88) {
+                actorWrap.style.transform = `translate(${zoneCX - from.x}px, ${zoneCY - from.y}px) rotate(${p * 1080}deg) scale(1.22)`;
               }
-            });
-            break;
-          }
-
-          // 12. TỀ THIÊN ĐẠI THÁNH: Phóng to Gậy Như Ý Hoàng Kim xoay 360° cuốn bão lửa hất tung toàn đội địch!
-          case 'monkey_cyclone': {
-            const cx = W / 2;
-            const cy = actor.side === 'ally' ? H * 0.27 : H * 0.72;
-            if (actorWrap && p < 0.88) {
-              const lp = Math.sin((p / 0.88) * Math.PI);
-              actorWrap.style.transform = `translate(${(cx - from.x) * 0.78 * lp}px, ${(cy - from.y) * 0.78 * lp}px) scale(${1 + 0.25 * lp}) rotate(${p * 720}deg)`;
-            }
-            if (p > 0.28 && p < 0.86) {
-              validTargets.forEach(u => { const tw = getWrap(u.side, u.slot); if (tw) tw.classList.add('knocked-air'); });
-            }
-            ctx.save();
-            ctx.translate(cx, cy);
-            for (let ring = 0; ring < 3; ring++) {
-              ctx.strokeStyle = ring === 0 ? `rgba(250, 204, 21, ${0.9 * (1 - p * 0.4)})` : `rgba(249, 115, 22, ${0.75 * (1 - p * 0.4)})`;
-              ctx.lineWidth = 8 - ring * 2;
-              ctx.beginPath();
-              ctx.arc(0, 0, 48 + ring * 26 + p * 22, p * 14 + ring, p * 14 + ring + Math.PI * 1.45);
-              ctx.stroke();
-            }
-            ctx.rotate(p * Math.PI * 7.5);
-            const staffLen = 112;
-            ctx.strokeStyle = '#dc2626';
-            ctx.lineWidth = 11;
-            ctx.lineCap = 'round';
-            ctx.beginPath(); ctx.moveTo(-staffLen, 0); ctx.lineTo(staffLen, 0); ctx.stroke();
-            ctx.strokeStyle = '#fde047';
-            ctx.lineWidth = 13;
-            ctx.beginPath(); ctx.moveTo(-staffLen, 0); ctx.lineTo(-staffLen + 26, 0); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(staffLen - 26, 0); ctx.lineTo(staffLen, 0); ctx.stroke();
-            ctx.restore();
-            break;
-          }
-
-          // 13. KIẾM THÁNH VÔ ẢNH: Biến mất khỏi sân, tia sét lục bảo Tuyệt Kỹ Alpha chém chữ Z siêu tốc qua 3 mục tiêu!
-          case 'alpha_strike': {
-            if (actorWrap) actorWrap.style.opacity = p < 0.82 ? '0.08' : '1';
-            const nodes = [from, ...pts, from];
-            const totalSegs = nodes.length - 1;
-            const cur = p * totalSegs;
-            const segIdx = Math.min(totalSegs - 1, Math.floor(cur));
-            const segT = cur - segIdx;
-            ctx.strokeStyle = '#4ade80';
-            ctx.lineWidth = 6;
-            ctx.beginPath();
-            ctx.moveTo(nodes[0].x, nodes[0].y);
-            for (let i = 1; i <= segIdx; i++) ctx.lineTo(nodes[i].x, nodes[i].y);
-            const hx = nodes[segIdx].x + (nodes[segIdx + 1].x - nodes[segIdx].x) * segT;
-            const hy = nodes[segIdx].y + (nodes[segIdx + 1].y - nodes[segIdx].y) * segT;
-            ctx.lineTo(hx, hy);
-            ctx.stroke();
-            ctx.strokeStyle = '#ecfdf5';
-            ctx.lineWidth = 2.5;
-            ctx.stroke();
-            pts.forEach((pt, idx) => {
-              if (p > (idx + 0.6) / totalSegs) {
-                ctx.save();
-                ctx.translate(pt.x, pt.y);
-                ctx.rotate(idx % 2 === 0 ? -0.65 : 0.65);
-                ctx.strokeStyle = '#86efac';
-                ctx.lineWidth = 8 * (1 - p * 0.6);
-                ctx.beginPath(); ctx.moveTo(-48, 0); ctx.lineTo(48, 0); ctx.stroke();
-                ctx.restore();
-              }
-            });
-            break;
-          }
-
-          // 14. CHIẾN VƯƠNG BẤT TỬ: Hào quang Bất Tử Đỏ Rực + Lốc Đại Đao Lửa Băng bổ dọc cả cột!
-          case 'rage_cleave': {
-            if (actorWrap) {
-              const lunge = Math.sin(p * Math.PI);
-              actorWrap.style.transform = `translate(${(mainTo.x - from.x) * 0.72 * lunge}px, ${(mainTo.y - from.y) * 0.72 * lunge}px) scale(${1 + 0.28 * lunge})`;
-            }
-            ctx.beginPath();
-            ctx.arc(from.x, from.y, 34 + Math.sin(p * 30) * 6, 0, Math.PI * 2);
-            ctx.strokeStyle = `rgba(249, 115, 22, ${1 - p * 0.5})`;
-            ctx.lineWidth = 4;
-            ctx.stroke();
-            if (p > 0.25) {
-              const sp = (p - 0.25) / 0.75;
-              ctx.save();
-              ctx.translate(mainTo.x, mainTo.y);
-              const grad = ctx.createLinearGradient(0, -95, 0, 95);
-              grad.addColorStop(0, 'rgba(56, 189, 248, 0.95)');
-              grad.addColorStop(0.5, 'rgba(255, 255, 255, 1)');
-              grad.addColorStop(1, 'rgba(249, 115, 22, 0.95)');
-              ctx.strokeStyle = grad;
-              ctx.lineWidth = 18 * (1 - sp * 0.65);
-              ctx.lineCap = 'round';
-              ctx.beginPath(); ctx.moveTo(0, -92); ctx.lineTo(0, 92); ctx.stroke();
-              ctx.restore();
-            }
-            break;
-          }
-
-          // 15. ĐAO PHỦ HUYẾT PHỦ: Nhảy vọt lên không bổ dọc Lưỡi Rìu Máy Chém Đỏ Thẫm chẻ đôi mục tiêu!
-          case 'guillotine_axe': {
-            if (actorWrap) {
-              const jump = p < 0.46 ? Math.sin((p / 0.46) * Math.PI * 0.5) : Math.max(0, 1 - (p - 0.46) / 0.44);
-              const dx = (mainTo.x - from.x) * 0.65 * Math.min(1, p * 1.9);
-              const dy = (mainTo.y - from.y) * 0.65 * Math.min(1, p * 1.9) - jump * 85;
-              actorWrap.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + 0.28 * jump})`;
-            }
-            const drop = Math.min(1, p / 0.48);
-            ctx.save();
-            ctx.translate(mainTo.x, mainTo.y - 95 * (1 - drop * drop));
-            ctx.rotate(-1.2 + drop * 1.25);
-            ctx.fillStyle = '#dc2626';
-            ctx.beginPath();
-            ctx.arc(0, 0, 56, -0.85, 0.85);
-            ctx.lineTo(-10, 12);
-            ctx.lineTo(-10, -12);
-            ctx.closePath();
-            ctx.fill();
-            ctx.strokeStyle = '#fecaca';
-            ctx.lineWidth = 3;
-            ctx.stroke();
-            ctx.restore();
-            if (p >= 0.48) {
-              const ep = (p - 0.48) / 0.52;
-              particles.forEach(pt => {
-                ctx.fillStyle = '#ef4444';
-                ctx.beginPath();
-                ctx.arc(mainTo.x + pt.vx * ep * 1.1, mainTo.y + pt.vy * ep * 1.1, pt.sz * (1 - ep), 0, Math.PI * 2);
-                ctx.fill();
+              drawSprite(ctx, 'vfx_blood_moon', zoneCX, zoneCY, 265, 265, p * Math.PI * 5, Math.sin(p * Math.PI));
+              pts.forEach((pt, idx) => {
+                drawWindCrescent(ctx, pt.x, pt.y, 88, time * 14 + idx, 24, '#e11d48', '#ffe4e6', Math.sin(p * Math.PI));
               });
             }
             break;
           }
 
-          // 16. LONG KỴ TRIỆU VÂN: Phóng Thương Bạch Ngân Long càn quét chữ S + tia sét bạc giật toàn hàng!
+          // LÔI THẦN GIÁNG THẾ & LONG KỴ TRIỆU VÂN: Đại Lôi Điểu Phượng Hoàng Sấm Sét (vfx_thunder_phoenix)!
+          case 'thunder_bird':
           case 'dragon_spear': {
-            const sp = Math.min(1, p * 1.25);
-            const lx = from.x + (mainTo.x - from.x) * sp;
-            const ly = from.y + (mainTo.y - from.y) * sp;
-            ctx.strokeStyle = '#93c5fd';
-            ctx.lineWidth = 14 * (1 - p * 0.45);
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.moveTo(from.x, from.y);
-            ctx.quadraticCurveTo(from.x - 55, (from.y + ly) / 2, lx, ly);
-            ctx.stroke();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 5 * (1 - p * 0.45);
-            ctx.stroke();
-            if (p > 0.35) {
-              const ep = (p - 0.35) / 0.65;
-              ctx.save();
-              ctx.translate(W / 2, mainTo.y);
-              ctx.strokeStyle = `rgba(191, 219, 254, ${1 - ep})`;
-              ctx.lineWidth = 12 * (1 - ep);
-              ctx.beginPath();
-              ctx.arc(0, 22, 115, Math.PI * 1.12, Math.PI * 1.88);
-              ctx.stroke();
-              ctx.restore();
-            }
-            break;
-          }
+            const tx = vfx === 'dragon_spear' ? zoneCX : mainTo.x;
+            const ty = vfx === 'dragon_spear' ? mainTo.y : mainTo.y;
+            const fly = Math.min(1, p / 0.48);
+            const bx = from.x + (tx - from.x) * fly;
+            const by = from.y - 70 * Math.sin(fly * Math.PI) + (ty - from.y) * fly;
 
-          // 17. QUỶ KIẾM HẮC ÁM: Bung đôi cánh Quỷ Vương Đỏ Đen giữa sân + Đại Kiếm Tận Thế nổ toàn màn hình!
-          case 'world_ender': {
-            const cx = W / 2;
-            const cy = actor.side === 'ally' ? H * 0.28 : H * 0.72;
-            if (actorWrap && p < 0.86) {
-              const lp = Math.sin((p / 0.86) * Math.PI);
-              actorWrap.style.transform = `translate(${(cx - from.x) * 0.75 * lp}px, ${(cy - from.y) * 0.75 * lp - 24 * lp}px) scale(${1 + 0.34 * lp})`;
-            }
-            // Đôi cánh Quỷ Vương xòe rộng
-            ctx.save();
-            ctx.translate(cx, cy - 12);
-            const wingSpan = 95 + Math.sin(p * Math.PI) * 35;
-            [-1, 1].forEach(dir => {
-              ctx.fillStyle = `rgba(185, 28, 28, ${0.75 * Math.sin(p * Math.PI)})`;
-              ctx.beginPath();
-              ctx.moveTo(0, 0);
-              ctx.quadraticCurveTo(dir * wingSpan * 0.65, -75, dir * wingSpan, -25);
-              ctx.quadraticCurveTo(dir * wingSpan * 0.55, 10, dir * wingSpan * 0.75, 35);
-              ctx.quadraticCurveTo(dir * 25, 15, 0, 12);
-              ctx.fill();
-            });
-            ctx.restore();
+            drawSprite(ctx, 'vfx_thunder_phoenix', bx, by - 10, 245, 245, 0, 1 - Math.max(0, (p - 0.80) * 5));
             if (p >= 0.42) {
               const ep = (p - 0.42) / 0.58;
-              ctx.strokeStyle = `rgba(248, 113, 113, ${1 - ep})`;
-              ctx.lineWidth = 9 * (1 - ep);
-              ctx.beginPath(); ctx.arc(cx, cy, 24 + ep * 145, 0, Math.PI * 2); ctx.stroke();
-              pts.forEach(pt => {
-                const lx = pt.x + (from.x - pt.x) * ep;
-                const ly = pt.y + (from.y - pt.y) * ep;
-                ctx.fillStyle = '#ef4444';
-                ctx.beginPath(); ctx.arc(lx, ly, 6.5, 0, Math.PI * 2); ctx.fill();
+              pts.forEach((pt, idx) => {
+                drawLightningBolt(ctx, pt.x, -10, pt.x, pt.y + 8, 22, '#facc15', 5.5, 1 - ep * 0.7);
+                if (idx > 0) drawLightningBolt(ctx, pts[idx - 1].x, pts[idx - 1].y, pt.x, pt.y, 16, '#38bdf8', 4, 1 - ep * 0.7);
+              });
+              drawShockwave(ctx, tx, ty, 24 + ep * W * 0.68, 12 * (1 - ep), '#fef08a', 1 - ep, 0.6);
+            }
+            break;
+          }
+
+          // HỘ VỆ HỎA TIỄN & CAI NGỤC XIỀNG XÍCH: Bàn Tay Sắt Cơ Khí Chibi (vfx_iron_fist) Kéo Giật Đối Thủ!
+          case 'rocket_grab':
+          case 'soul_prison_box': {
+            if (vfx === 'rocket_grab') {
+              const ext = p < 0.44 ? (p / 0.44) : Math.max(0, 1 - (p - 0.44) / 0.44);
+              const gx = from.x + (mainTo.x - from.x) * ext;
+              const gy = from.y + (mainTo.y - from.y) * ext;
+              const ang = Math.atan2(mainTo.y - from.y, mainTo.x - from.x);
+              drawLightningBolt(ctx, from.x, from.y, gx, gy, 12, '#38bdf8', 4.5, 1);
+              drawSprite(ctx, 'vfx_iron_fist', gx, gy, 132, 132, ang, 1);
+
+              const tWrap = validTargets[0] ? getWrap(validTargets[0].side, validTargets[0].slot) : null;
+              if (tWrap && p >= 0.44 && p < 0.90) {
+                const pull = 1 - ext;
+                tWrap.style.transform = `translate(${(from.x - mainTo.x) * 0.62 * pull}px, ${(from.y - mainTo.y) * 0.62 * pull}px)`;
+              }
+            } else {
+              // Cai Ngục Xiềng Xích: 5 Bàn Tay & Xích Điện U Minh vây kín thành Ngục Tù Lục Bảo quanh 6 kẻ địch!
+              pts.forEach((pt, idx) => {
+                drawLightningBolt(ctx, zoneCX, zoneCY, pt.x, pt.y, 16, '#10b981', 4, Math.sin(p * Math.PI));
+              });
+              for (let k = 0; k < 5; k++) {
+                const a = (k / 5) * Math.PI * 2 - Math.PI / 2 + p * 0.8;
+                const px = zoneCX + Math.cos(a) * (W * 0.40);
+                const py = zoneCY + Math.sin(a) * (zoneH * 0.42);
+                drawSprite(ctx, 'vfx_iron_fist', px, py, 92, 92, a + Math.PI, Math.sin(p * Math.PI));
+              }
+              drawShockwave(ctx, zoneCX, zoneCY, p * W * 0.66, 10 * (1 - p), '#34d399', 1 - p, 0.58);
+            }
+            break;
+          }
+
+          // =========================================================================
+          // 5. NHÓM PHÉP THUẬT LĂNG KÍNH, ĐỒNG HỒ THỜI GIAN, TRĂNG MÁU, NẤM ĐỘC & ĐÔI CÁNH THIÊN THẦN
+          // =========================================================================
+
+          // TIỂU THƯ ÁNH SÁNG, THẦN BÀI & HỒ LY: Lăng Kính Phép Thuật Chibi (vfx_magic_prism) & Suối Xoắn Ốc Cầu Vồng (KHÔNG THANH MÀU!)
+          case 'rainbow_laser':
+          case 'destiny_cards':
+          case 'charm_foxfire': {
+            if (vfx === 'rainbow_laser') {
+              // Pháo Tinh Thể Lăng Kính Chibi xoay ở đầu trượng + Suối năng lượng xoắn ốc 4 dải + Chuỗi tinh thể nổ dọc cột!
+              drawSprite(ctx, 'vfx_magic_prism', from.x, from.y - 18, 128, 128, p * Math.PI * 5, 1 - Math.max(0, (p - 0.85) * 6));
+              if (p > 0.20) {
+                const lp = (p - 0.20) / 0.80;
+                drawArcaneSpiralStream(ctx, from.x, from.y - 18, avgX, avgY, time, lp, Math.sin(lp * Math.PI));
+                const ang = Math.atan2(avgY - (from.y - 18), avgX - from.x);
+                for (let k = 0; k < 5; k++) {
+                  const prog = (lp * 1.8 - k * 0.16);
+                  if (prog > 0 && prog < 1.15) {
+                    const bx = from.x + (avgX - from.x) * prog * 1.15;
+                    const by = (from.y - 18) + (avgY - (from.y - 18)) * prog * 1.15;
+                    drawSprite(ctx, k % 2 === 0 ? 'vfx_magic_prism' : 'vfx_sun_bolt', bx, by, 86, 86, ang, Math.sin(Math.min(1, prog) * Math.PI));
+                  }
+                }
+                pts.forEach((pt, i) => {
+                  drawSprite(ctx, 'vfx_magic_prism', pt.x, pt.y, 115 * Math.sin(lp * Math.PI), 115 * Math.sin(lp * Math.PI), -time * 6 + i, Math.sin(lp * Math.PI));
+                });
+              }
+            } else {
+              pts.forEach((pt, idx) => {
+                const t = Math.min(1, Math.max(0, (p * 1.5) - idx * 0.08));
+                const wave = Math.sin(t * Math.PI * 2 + idx) * 28 * (1 - t);
+                const ox = from.x + (pt.x - from.x) * t + wave;
+                const oy = from.y + (pt.y - from.y) * t;
+                drawSprite(ctx, 'vfx_magic_prism', ox, oy, 88, 88, time * 12 + idx, 1 - Math.max(0, (p - 0.82) * 5));
+                if (t >= 0.95) {
+                  const ep = Math.min(1, (p - 0.45) / 0.55);
+                  drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 92 + ep * 38, 92 + ep * 38, idx, 1 - ep);
+                }
               });
             }
             break;
           }
 
-          // 18. HOÀNG TỬ LONG THƯƠNG: Nhảy dập xuống dựng Đấu Trường Đá Hoàng Kim Đại Địa Chấn!
-          case 'cataclysm_crater': {
-            const cx = W / 2;
-            const cy = mainTo.y;
-            if (actorWrap && p < 0.85) {
-              const jump = Math.sin((p / 0.85) * Math.PI);
-              actorWrap.style.transform = `translate(${(cx - from.x) * 0.7 * jump}px, ${(cy - from.y) * 0.7 * jump - 45 * Math.sin(p * Math.PI * 2)}px) scale(${1 + 0.25 * jump})`;
-            }
-            if (p >= 0.36) {
-              const ep = (p - 0.36) / 0.64;
-              ctx.save();
-              ctx.translate(cx, cy + 8);
-              for (let i = 0; i < 10; i++) {
-                const a = (i / 10) * Math.PI * 2;
-                const rx = Math.cos(a) * 108;
-                const ry = Math.sin(a) * 42;
-                const hRock = 28 * Math.sin(Math.min(1, ep * 2.2) * Math.PI * 0.5) * (1 - Math.max(0, ep - 0.7) * 2.5);
-                ctx.fillStyle = '#eab308';
-                ctx.beginPath();
-                ctx.moveTo(rx - 10, ry);
-                ctx.lineTo(rx, ry - hRock);
-                ctx.lineTo(rx + 10, ry);
-                ctx.closePath();
-                ctx.fill();
-              }
-              ctx.scale(2.2, 0.85);
-              ctx.strokeStyle = `rgba(253, 224, 71, ${1 - ep})`;
-              ctx.lineWidth = 3.5;
-              ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.stroke();
-              ctx.restore();
-            }
-            break;
-          }
-
-          // 19. THẦN CÁ SẤU SA MẠC: Hóa khổng lồ giữa Bão Cát Lục Bảo Cổ Ngữ + Lưỡi Rìu Bán Nguyệt xoay tít!
-          case 'desert_storm': {
-            if (actorWrap) {
-              const grow = Math.sin(p * Math.PI);
-              actorWrap.style.transform = `scale(${1 + 0.36 * grow})`;
-            }
-            [from, mainTo].forEach((c, idx) => {
-              ctx.save();
-              ctx.translate(c.x, c.y);
-              ctx.rotate(p * 10 * (idx === 0 ? 1 : -1));
-              ctx.strokeStyle = idx === 0 ? `rgba(16, 185, 129, ${0.85 * (1 - p * 0.4)})` : `rgba(251, 191, 36, ${0.85 * (1 - p * 0.4)})`;
-              ctx.lineWidth = 6;
-              ctx.setLineDash([18, 10]);
-              ctx.beginPath(); ctx.arc(0, 0, 44 + idx * 12, 0, Math.PI * 2); ctx.stroke();
-              ctx.restore();
-            });
-            break;
-          }
-
-          // 20. THỢ SĂN BÓNG ĐÊM: 3 Vòng Ấn Bạc khóa mục tiêu + 3 Đại Tiễn Nỏ Bạc xuyên phá kích nổ!
+          // XẠ THỦ ÁNH SÁNG (TAY SÚNG, MẶT TRỜI, THÁM HIỂM, THỢ SĂN ĐÊM): Mưa Đại Tiễn Quang Minh Có Cánh (vfx_sun_bolt)!
+          case 'trueshot_barrage':
+          case 'sun_arrow_rain':
+          case 'culling_barrage':
           case 'silver_bolts': {
-            pts.forEach(pt => {
-              for (let r = 0; r < 3; r++) {
-                if (p > r * 0.14) {
-                  ctx.strokeStyle = r === 2 ? '#f43f5e' : '#e2e8f0';
-                  ctx.lineWidth = 2.8;
-                  ctx.beginPath();
-                  ctx.arc(pt.x, pt.y, 18 + r * 11, 0, Math.PI * 2);
-                  ctx.stroke();
+            if (vfx === 'trueshot_barrage') {
+              const ty = from.y + (avgY - from.y) * Math.min(1.2, p * 1.4);
+              const ang = avgY < from.y ? -Math.PI / 2 : Math.PI / 2;
+              drawWindCrescent(ctx, W / 2, ty, W * 0.46, ang, 38, '#facc15', '#ffffff', 1 - p * 0.25);
+              [-85, 0, 85].forEach(ox => {
+                drawSprite(ctx, 'vfx_sun_bolt', W / 2 + ox, ty, 125, 125, ang, 1 - Math.max(0, (p - 0.82) * 5));
+              });
+            } else if (vfx === 'sun_arrow_rain') {
+              for (let i = 0; i < 12; i++) {
+                const prog = (p * 2.0 - (i % 4) * 0.16);
+                if (prog > 0 && prog < 1) {
+                  const rx = avgX - 88 + (i / 11) * 176;
+                  const ry = avgY - 165 + prog * 210;
+                  drawSprite(ctx, 'vfx_sun_bolt', rx, ry, 86, 86, Math.PI / 2, 1);
                 }
               }
-            });
-            for (let b = 0; b < 3; b++) {
-              const bp = (p - b * 0.14) / 0.42;
-              if (bp > 0 && bp < 1) {
-                const bx = from.x + (mainTo.x - from.x) * bp;
-                const by = from.y + (mainTo.y - from.y) * bp;
-                const ang = Math.atan2(mainTo.y - from.y, mainTo.x - from.x);
-                ctx.save();
-                ctx.translate(bx, by);
-                ctx.rotate(ang);
-                ctx.strokeStyle = '#f8fafc';
-                ctx.lineWidth = 5;
-                ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(18, 0); ctx.stroke();
-                ctx.restore();
-              }
-            }
-            break;
-          }
-
-          // 21. PHÁO THỦ TÊN LỬA: Đầu Đạn Cá Mập khổng lồ lao vào giữa sân địch -> Nổ Nấm Khói Neon Hồng-Lam!
-          case 'mega_rocket': {
-            const cx = W / 2;
-            const cy = actor.side === 'ally' ? H * 0.26 : H * 0.72;
-            if (p < 0.48) {
-              const fp = p / 0.48;
-              const rx = from.x + (cx - from.x) * fp;
-              const ry = from.y + (cy - from.y) * fp;
-              const ang = Math.atan2(cy - from.y, cx - from.x);
-              ctx.save();
-              ctx.translate(rx, ry);
-              ctx.rotate(ang);
-              ctx.fillStyle = '#ec4899';
-              ctx.beginPath();
-              ctx.ellipse(0, 0, 26, 12, 0, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.fillStyle = '#38bdf8';
-              ctx.fillRect(-30, -14, 12, 28);
-              ctx.fillStyle = '#fde047';
-              ctx.beginPath(); ctx.arc(-34, 0, 10 + Math.random() * 6, 0, Math.PI * 2); ctx.fill();
-              ctx.restore();
             } else {
-              const ep = (p - 0.48) / 0.52;
-              [ '#ec4899', '#38bdf8', '#fde047' ].forEach((col, i) => {
-                ctx.strokeStyle = col;
-                ctx.globalAlpha = 1 - ep;
-                ctx.lineWidth = (12 - i * 3) * (1 - ep);
-                ctx.beginPath();
-                ctx.arc(cx, cy, 18 + ep * (135 - i * 24), 0, Math.PI * 2);
-                ctx.stroke();
-              });
-              ctx.globalAlpha = 1;
-              particles.forEach((pt, idx) => {
-                ctx.fillStyle = idx % 2 === 0 ? '#f472b6' : '#38bdf8';
-                ctx.beginPath();
-                ctx.arc(cx + pt.vx * ep * 1.4, cy + pt.vy * ep * 1.2, pt.sz * 1.3 * (1 - ep), 0, Math.PI * 2);
-                ctx.fill();
-              });
-            }
-            break;
-          }
-
-          // 22. NHÀ THÁM HIỂM HOÀNG KIM: Sóng Bán Nguyệt Hoàng Kim khổng lồ càn quét xuyên toàn sân!
-          case 'trueshot_barrage': {
-            const ty = from.y + (mainTo.y - from.y) * Math.min(1.15, p * 1.35);
-            const dir = mainTo.y < from.y ? -1 : 1;
-            ctx.save();
-            ctx.translate(W / 2, ty);
-            ctx.scale(1, dir);
-            ctx.strokeStyle = '#fde047';
-            ctx.lineWidth = 18 * (1 - p * 0.35);
-            ctx.lineCap = 'round';
-            ctx.beginPath();
-            ctx.arc(0, -35, 110, Math.PI * 0.18, Math.PI * 0.82);
-            ctx.stroke();
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 7 * (1 - p * 0.35);
-            ctx.stroke();
-            ctx.restore();
-            break;
-          }
-
-          // 23. TAY SÚNG THANH TRỪNG: Trượt ngang vừa xả 22 viên đạn Ánh Sáng Đôi song song xuyên cột!
-          case 'culling_barrage': {
-            const strafe = Math.sin(p * Math.PI * 2) * 26;
-            if (actorWrap) actorWrap.style.transform = `translateX(${strafe}px)`;
-            const ang = Math.atan2(mainTo.y - from.y, mainTo.x - (from.x + strafe));
-            for (let i = 0; i < 18; i++) {
-              const bp = (p * 2.4 - i * 0.09);
-              if (bp > 0 && bp < 1) {
-                const lane = (i % 2 === 0 ? -9 : 9);
-                const sx = from.x + strafe + lane;
-                const bx = sx + (mainTo.x + lane - sx) * bp;
-                const by = from.y + (mainTo.y - from.y) * bp;
-                ctx.save();
-                ctx.translate(bx, by);
-                ctx.rotate(ang);
-                ctx.fillStyle = i % 2 === 0 ? '#fef08a' : '#7dd3fc';
-                ctx.fillRect(-14, -3, 28, 6);
-                ctx.restore();
+              const strafe = vfx === 'culling_barrage' ? Math.sin(p * Math.PI * 2) * 30 : 0;
+              if (actorWrap && strafe) actorWrap.style.transform = `translateX(${strafe}px)`;
+              const ang = Math.atan2(avgY - from.y, avgX - (from.x + strafe));
+              for (let i = 0; i < 10; i++) {
+                const bp = (p * 2.3 - i * 0.11);
+                if (bp > 0 && bp < 1) {
+                  const lane = ((i % 3) - 1) * 18;
+                  const sx = from.x + strafe + lane;
+                  const bx = sx + (avgX + lane - sx) * bp;
+                  const by = from.y + (avgY - from.y) * bp;
+                  drawSprite(ctx, 'vfx_sun_bolt', bx, by, 84, 84, ang, 1);
+                }
               }
             }
-            break;
-          }
-
-          // 24. PHÁP SƯ BÓNG TỐI: 6 Quả Cầu Hư Không Tím Đen lơ lửng rồi dội liên hoàn vào mục tiêu!
-          case 'dark_spheres': {
-            for (let i = 0; i < 6; i++) {
-              const orbitA = (i / 6) * Math.PI * 2 + p * 6;
-              const ox = from.x + Math.cos(orbitA) * 44;
-              const oy = from.y + Math.sin(orbitA) * 26 - 12;
-              const fireT = Math.min(1, Math.max(0, (p - 0.18 - i * 0.08) / 0.36));
-              const sx = ox + (mainTo.x - ox) * fireT;
-              const sy = oy + (mainTo.y - oy) * fireT;
-              ctx.fillStyle = '#9333ea';
-              ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#f5d0fe';
-              ctx.beginPath(); ctx.arc(sx - 3, sy - 3, 4.5, 0, Math.PI * 2); ctx.fill();
+            if (p >= 0.45) {
+              const ep = (p - 0.45) / 0.55;
+              pts.forEach((pt, i) => drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 92 + ep * 42, 92 + ep * 42, i, 1 - ep));
             }
             break;
           }
 
-          // 25. HỘ VỆ HỎA TIỄN: Phóng Bàn Tay Sắt nối dây cáp sét kéo giật thẻ Hàng Sau địch tới trước mặt!
-          case 'rocket_grab': {
-            const ext = p < 0.44 ? (p / 0.44) : Math.max(0, 1 - (p - 0.44) / 0.44);
-            const gx = from.x + (mainTo.x - from.x) * ext;
-            const gy = from.y + (mainTo.y - from.y) * ext;
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 5;
-            ctx.setLineDash([8, 5]);
-            ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(gx, gy); ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.fillStyle = '#facc15';
-            ctx.beginPath(); ctx.arc(gx, gy, 15, 0, Math.PI * 2); ctx.fill();
-            // Kéo giật vật lý thẻ mục tiêu về phía Hộ Vệ Hỏa Tiễn!
-            const tWrap = validTargets[0] ? getWrap(validTargets[0].side, validTargets[0].slot) : null;
-            if (tWrap && p >= 0.44 && p < 0.9) {
-              const pull = 1 - ext;
-              tWrap.style.transform = `translate(${(from.x - mainTo.x) * 0.58 * pull}px, ${(from.y - mainTo.y) * 0.58 * pull}px)`;
-            }
-            break;
-          }
-
-          // 26. ĐẠI CẦM SƯ THIÊN ÂM: Gảy sóng Khuông Nhạc Vàng-Lam hồi máu & phủ giáp giai điệu toàn đội!
-          case 'crescendo_wave': {
-            for (let w = 0; w < 4; w++) {
-              const wp = (p * 1.4 - w * 0.14);
-              if (wp > 0 && wp < 1) {
-                ctx.strokeStyle = w % 2 === 0 ? `rgba(253, 224, 71, ${1 - wp})` : `rgba(56, 189, 248, ${1 - wp})`;
-                ctx.lineWidth = 6 * (1 - wp * 0.5);
-                ctx.beginPath();
-                ctx.arc(from.x, from.y, 20 + wp * 165, 0, Math.PI * 2);
-                ctx.stroke();
+          // TRINH SÁT NẤM ĐỘC & XẠ THỦ ĐỘC DƯỢC: 3 Quả Bom Nấm Độc Tím Nháy Mắt (vfx_poison_shroom) Nảy Tưưng Tưưng Rồi Nổ!
+          case 'mushroom_bomb':
+          case 'venom_spray_bolts': {
+            const count = vfx === 'venom_spray_bolts' ? 5 : 3;
+            if (p < 0.54) {
+              const t = p / 0.54;
+              for (let i = 0; i < count; i++) {
+                const targetPt = pts[i % pts.length] || mainTo;
+                const ox = count === 3 ? (i - 1) * 36 : 0;
+                const lt = Math.min(1, Math.max(0, t * 1.18 - i * 0.06));
+                const mx = from.x + (targetPt.x + ox - from.x) * lt;
+                const bounce = Math.abs(Math.sin(lt * Math.PI * 2)) * -64 * (1 - lt * 0.25);
+                const my = from.y + (targetPt.y - from.y) * lt + bounce;
+                const squash = 1 + Math.sin(lt * Math.PI * 4) * 0.14;
+                drawSprite(ctx, 'vfx_poison_shroom', mx, my, 92 * squash, 92 / squash, Math.sin(lt * 10) * 0.22, 1);
               }
-            }
-            pts.forEach(pt => {
-              ctx.strokeStyle = `rgba(125, 211, 252, ${Math.sin(p * Math.PI)})`;
-              ctx.lineWidth = 3;
-              ctx.beginPath(); ctx.arc(pt.x, pt.y, 34, 0, Math.PI * 2); ctx.stroke();
-              ctx.fillStyle = '#fef08a';
-              ctx.font = '900 18px sans-serif';
-              ctx.textAlign = 'center';
-              ctx.fillText('♪', pt.x - 14, pt.y + 8 - p * 42);
-              ctx.fillText('♫', pt.x + 14, pt.y + 18 - p * 48);
-            });
-            break;
-          }
-
-          // 27. TIỂU YÊU HỎA NGỤC: Thiên Thạch Hỏa Thần khổng lồ giáng chéo từ đỉnh trời nổ biển lửa!
-          case 'inferno_meteor': {
-            const cx = mainTo.x;
-            const cy = mainTo.y;
-            if (p < 0.48) {
-              const fp = p / 0.48;
-              const mx = cx + 95 * (1 - fp);
-              const my = cy - 190 * (1 - fp);
-              ctx.fillStyle = '#ea580c';
-              ctx.beginPath(); ctx.arc(mx, my, 32, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#fef08a';
-              ctx.beginPath(); ctx.arc(mx - 4, my + 4, 18, 0, Math.PI * 2); ctx.fill();
             } else {
-              const ep = (p - 0.48) / 0.52;
-              pts.forEach(pt => {
-                const rad = 16 + ep * 58;
-                const g = ctx.createRadialGradient(pt.x, pt.y, 4, pt.x, pt.y, rad);
-                g.addColorStop(0, `rgba(254, 240, 138, ${1 - ep})`);
-                g.addColorStop(0.55, `rgba(249, 115, 22, ${0.85 * (1 - ep)})`);
-                g.addColorStop(1, 'rgba(220, 38, 38, 0)');
-                ctx.fillStyle = g;
-                ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.fill();
+              const ep = (p - 0.54) / 0.46;
+              pts.forEach((pt, idx) => {
+                drawSprite(ctx, 'vfx_poison_shroom', pt.x, pt.y - ep * 18, (118 + ep * 48), (118 + ep * 48), 0, 1 - ep);
+                drawShockwave(ctx, pt.x, pt.y, 20 + ep * 115, 9 * (1 - ep), '#4ade80', 1 - ep, 0.68);
               });
             }
             break;
           }
 
-          // 28. CHIẾN BINH BẤT KHUẤT (TRỜI SẬP THIÊN THẠCH) & NỮ THẦN THÁI DƯƠNG (CỘT LỬA MẶT TRỜI)
-          default: {
-            if (heroId === 'chien_than') {
-              // Thẻ Chiến Binh nhảy vọt khuất lên trời -> Vòng đỏ cảnh báo -> Đáp xuống như Thiên Thạch Lửa!
+          // CẬU BÉ THỜI GIAN: Vòng Đồng Hồ Cơ Hextech Khổng Lồ (vfx_chrono_clock) Xoay Ngược Toàn Sân!
+          case 'chrono_rewind': {
+            if (actorWrap && p > 0.22 && p < 0.80) {
+              const lp = Math.sin(((p - 0.22) / 0.58) * Math.PI);
+              actorWrap.style.transform = `translate(${(zoneCX - from.x) * 0.78 * lp}px, ${(zoneCY - from.y) * 0.78 * lp}px) scale(${1 + 0.3 * lp})`;
+            }
+            const sc = 0.65 + Math.sin(p * Math.PI) * 0.42;
+            drawSprite(ctx, 'vfx_chrono_clock', zoneCX, zoneCY, W * 0.88 * sc, W * 0.88 * sc, -p * Math.PI * 2.4, Math.sin(p * Math.PI) * 1.15);
+            if (p >= 0.45) {
+              const ep = (p - 0.45) / 0.55;
+              drawShockwave(ctx, zoneCX, zoneCY, 28 + ep * W * 0.7, 12 * (1 - ep), '#2dd4bf', 1 - ep, 0.65);
+            }
+            break;
+          }
+
+          // DIANA HUYẾT NGUYỆT, BÁ TƯỚC HUYẾT TỘC, PHÁP SƯ BÓNG TỐI, SÁT THỦ ẢNH VŨ & MÃNH THÚ: Lưỡi Liềm Trăng Máu (vfx_blood_moon)!
+          case 'blood_moon':
+          case 'crimson_plague':
+          case 'dark_spheres':
+          case 'death_mark_x':
+          case 'predator_leap': {
+            if (vfx === 'blood_moon' || vfx === 'crimson_plague') {
+              if (actorWrap && p < 0.84 && vfx === 'blood_moon') {
+                const lp = Math.sin((p / 0.84) * Math.PI);
+                actorWrap.style.transform = `translate(${(zoneCX - from.x) * 0.75 * lp}px, ${(zoneCY - from.y) * 0.75 * lp}px) scale(${1 + 0.26 * lp})`;
+              }
+              drawSprite(ctx, 'vfx_blood_moon', zoneCX, zoneCY, 285, 285, p * Math.PI * 3.6, Math.sin(p * Math.PI) * 1.15);
+              pts.forEach((pt, i) => {
+                drawSprite(ctx, 'vfx_blood_moon', pt.x, pt.y, 98, 98, -time * 8 + i, Math.sin(p * Math.PI) * 0.9);
+              });
+            } else if (vfx === 'dark_spheres') {
+              for (let i = 0; i < 6; i++) {
+                const orbitA = (i / 6) * Math.PI * 2 + p * 7;
+                const ox = from.x + Math.cos(orbitA) * 62;
+                const oy = from.y + Math.sin(orbitA) * 36 - 12;
+                const fireT = Math.min(1, Math.max(0, (p - 0.14 - i * 0.06) / 0.34));
+                const sx = ox + (mainTo.x - ox) * fireT;
+                const sy = oy + (mainTo.y - oy) * fireT;
+                drawSprite(ctx, 'vfx_blood_moon', sx, sy, 74, 74, time * 12 + i, 1 - Math.max(0, (p - 0.84) * 6));
+              }
+              if (p >= 0.45) {
+                const ep = (p - 0.45) / 0.55;
+                drawSprite(ctx, 'vfx_explosion_burst', mainTo.x, mainTo.y, 145 + ep * 55, 145 + ep * 55, 0, 1 - ep);
+              }
+            } else {
               if (actorWrap) {
-                if (p < 0.44) {
-                  const up = p / 0.44;
-                  actorWrap.style.transform = `translateY(${-340 * up}px) scale(${1 + 0.3 * up})`;
-                } else if (p < 0.78) {
-                  const down = (p - 0.44) / 0.34;
-                  const tx = (mainTo.x - from.x) * 0.8;
-                  const ty = -320 * (1 - down) + (mainTo.y - from.y) * 0.75 * down;
-                  actorWrap.style.transform = `translate(${tx}px, ${ty}px) scale(1.3)`;
-                } else {
-                  actorWrap.style.transform = '';
+                if (vfx === 'death_mark_x') actorWrap.style.opacity = p < 0.82 ? '0.14' : '1';
+                else if (p > 0.20 && p < 0.86) {
+                  const lp = Math.sin(((p - 0.20) / 0.66) * Math.PI);
+                  actorWrap.style.transform = `translate(${(mainTo.x - from.x) * 0.84 * lp}px, ${(mainTo.y - from.y) * 0.84 * lp}px) scale(${1 + 0.34 * lp})`;
                 }
               }
-              // Vòng tròn cảnh báo Trời Sập dưới mặt đất hàng trước địch
-              ctx.save();
-              ctx.translate(W / 2, mainTo.y);
-              ctx.scale(1.8, 0.45);
-              ctx.strokeStyle = '#ef4444';
-              ctx.lineWidth = 4;
-              ctx.beginPath(); ctx.arc(0, 0, 68 * Math.min(1, p * 2.2), 0, Math.PI * 2); ctx.stroke();
-              ctx.restore();
+              const sc = 0.7 + Math.sin(p * Math.PI) * 0.55;
+              drawSprite(ctx, 'vfx_blood_axe', mainTo.x, mainTo.y, 175 * sc, 175 * sc, 0.5, Math.sin(p * Math.PI));
+              drawSprite(ctx, 'vfx_blood_axe', mainTo.x, mainTo.y, 175 * sc, 175 * sc, -1.1, Math.sin(p * Math.PI), true);
+              if (p >= 0.45) {
+                const ep = (p - 0.45) / 0.55;
+                drawShockwave(ctx, mainTo.x, mainTo.y, 20 + ep * 165, 11 * (1 - ep), '#fb7185', 1 - ep, 0.72);
+              }
             }
+            break;
+          }
 
-            // Cột lửa Thái Dương / Sóng lửa chấn địa trên toàn bộ các mục tiêu!
-            if (p > 0.36) {
-              const ep = (p - 0.36) / 0.64;
-              const alpha = Math.sin(ep * Math.PI);
-              pts.forEach(pt => {
-                const pillar = ctx.createLinearGradient(pt.x, -30, pt.x, pt.y + 35);
-                pillar.addColorStop(0, 'rgba(251, 146, 60, 0)');
-                pillar.addColorStop(0.5, `rgba(249, 115, 22, ${alpha * 0.85})`);
-                pillar.addColorStop(1, `rgba(254, 240, 138, ${alpha})`);
-                ctx.fillStyle = pillar;
-                ctx.fillRect(pt.x - 32, -30, 64, pt.y + 65);
-
-                ctx.beginPath();
-                ctx.arc(pt.x, pt.y, 14 + ep * 52, 0, Math.PI * 2);
-                ctx.strokeStyle = `rgba(253, 224, 71, ${1 - ep})`;
-                ctx.lineWidth = 5 * (1 - ep);
-                ctx.stroke();
+          // HOÀNG TỬ LONG THƯƠNG, KHỔNG LỒ THẠCH SƠN & THẦN CÁ SẤU: Đấu Trường Đá Dung Nham 3D Chibi (vfx_earth_crater)!
+          case 'cataclysm_crater':
+          case 'unstoppable_rock':
+          case 'desert_storm': {
+            const rush = Math.sin(Math.min(1, p * 1.2) * Math.PI);
+            if (actorWrap) {
+              if (vfx === 'desert_storm') {
+                actorWrap.style.transform = `scale(${1 + 0.36 * rush})`;
+              } else {
+                actorWrap.style.transform = `translate(${(zoneCX - from.x) * 0.78 * rush}px, ${(avgY - from.y) * 0.78 * rush - 45 * Math.sin(p * Math.PI)}px) scale(${1 + 0.36 * rush})`;
+              }
+            }
+            if (vfx === 'desert_storm') {
+              drawSprite(ctx, 'vfx_wind_tornado', mainTo.x, mainTo.y - 10, 215, 225, 0, Math.sin(p * Math.PI));
+              drawSprite(ctx, 'vfx_blood_axe', mainTo.x, mainTo.y, 190, 190, p * Math.PI * 6, Math.sin(p * Math.PI));
+            } else if (p >= 0.32) {
+              const ep = (p - 0.32) / 0.68;
+              if (vfx === 'unstoppable_rock') {
+                validTargets.forEach(u => { const tw = getWrap(u.side, u.slot); if (tw) tw.classList.add('knocked-air'); });
+              }
+              const grow = Math.sin(Math.min(1, ep * 2.1) * Math.PI * 0.5) * (1 - Math.max(0, ep - 0.74) * 3);
+              drawSprite(ctx, 'vfx_earth_crater', zoneCX, avgY + 14, W * 0.96 * (0.65 + 0.35 * grow), 215 * grow, 0, 1);
+              pts.forEach((pt, i) => {
+                drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y, 92 + ep * 38, 92 + ep * 38, i, 1 - ep);
               });
             }
+            break;
+          }
+
+          // TINH LINH TINH TÚ, ĐẠI CẦM SƯ & THIÊN THẦN PHÁN QUYẾT: Đôi Cánh Thiên Thần & Ngôi Sao Hồi Phục Chibi (vfx_holy_wings) (KHÔNG CỘT MÀU!)
+          case 'starlight_wish':
+          case 'crescendo_wave':
+          case 'divine_judgment_wings':
+          default: {
+            const alpha = Math.sin(p * Math.PI);
+            // Đôi Cánh Thánh Quang Đại Thiên Thần 290px sải rộng ôm trọn toàn đội hình!
+            drawSprite(ctx, 'vfx_holy_wings', zoneCX, zoneCY - 12, W * 0.88, W * 0.68, 0, alpha * 0.92);
+
+            if (vfx === 'crescendo_wave') {
+              for (let w = 0; w < 4; w++) {
+                const wp = (p * 1.45 - w * 0.13);
+                if (wp > 0 && wp < 1) {
+                  drawShockwave(ctx, zoneCX, zoneCY, 25 + wp * W * 0.62, 7 * (1 - wp), w % 2 === 0 ? '#fde047' : '#38bdf8', 1 - wp, 0.72);
+                }
+              }
+            }
+
+            // Huy hiệu Đôi Cánh Hồi Máu & Tinh Thể Ngọc Lục Bảo nở bung trên TỪNG thẻ đồng đội!
+            pts.forEach((pt, idx) => {
+              const bob = Math.sin(time * 8 + idx) * 6;
+              drawSprite(ctx, 'vfx_holy_wings', pt.x, pt.y - 6 + bob, 112, 112, 0, alpha);
+              if (vfx === 'divine_judgment_wings') {
+                const drop = Math.min(1, p * 2.1);
+                drawSprite(ctx, 'vfx_sky_sword', pt.x, pt.y - 85 * (1 - drop), 98, 112, 0, alpha * 0.9);
+              }
+              drawShockwave(ctx, pt.x, pt.y + 18, 44, 3.5, '#4ade80', alpha, 0.48);
+            });
             break;
           }
         }

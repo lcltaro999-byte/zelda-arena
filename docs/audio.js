@@ -1,292 +1,865 @@
-// ZELDA ARENA – Studio Audio Engine: Âm hiệu riêng 16 Tướng, Lò Rèn Cường Hóa, Đột Phá Tiến Hóa, Kèn Đồng Chiến Thắng/Thất Bại
+// Zelda Arena – Authentic Real-Life Foley Audio Engine (29 Mẫu Thu Âm Đời Thực CC0)
+// Lửa cháy thật, gió lốc hú thật, rút kiếm thép, chém kiếm, xoay gậy/đại đao vù vù, cắm đại kiếm ngập đất đá, băng vỡ, sấm sét, cung tên, súng đại bác, xích sắt, xào bài, đàn hạc!
 window.SFX = (() => {
+  const SAMPLE_LIST = [
+    'fire_ignite', 'fire_roar',
+    'wind_howl', 'wind_gale',
+    'weapon_spin', 'staff_swing',
+    'sword_draw', 'sword_slash', 'sword_slash2', 'sword_clash', 'sword_impale',
+    'ice_shatter', 'ice_crystal',
+    'thunder_strike',
+    'arrow_shoot', 'arrow_hit',
+    'gun_shot', 'cannon_blast', 'explosion',
+    'rock_smash', 'chain_rattle', 'dragon_roar', 'poison_boil',
+    'clock_tick', 'rewind_whoosh',
+    'harp_strum', 'gong_bell', 'card_riffle', 'magic_shimmer'
+  ];
+
   let ctx = null;
+  let dryBus = null;
+  let wetBus = null;
   let muted = false;
+
+  const rawBytes = {};
+  const decodedBuffers = {};
+  const decodingPromises = {};
+
+  // Tải sẵn toàn bộ 29 file Foley (~375 KB) ngay khi mở trang để phát tức thì 0 độ trễ
+  function prefetchAll() {
+    if (typeof fetch !== 'function') return;
+    SAMPLE_LIST.forEach((name) => {
+      if (rawBytes[name] || decodedBuffers[name]) return;
+      fetch(`sfx/${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((ab) => {
+          if (!ab) return;
+          rawBytes[name] = ab;
+          if (ctx) decodeOne(ctx, name);
+        })
+        .catch(() => {});
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', prefetchAll);
+    } else {
+      prefetchAll();
+    }
+  }
+
+  function buildRoomIR(c, duration = 0.48, decay = 3.4) {
+    const len = Math.floor(c.sampleRate * duration);
+    const ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = ir.getChannelData(ch);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay) * (i < 400 ? i / 400 : 1);
+      }
+    }
+    return ir;
+  }
 
   function ensure() {
     if (muted) return null;
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) ctx = new AC();
+      if (AC) {
+        ctx = new AC();
+
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -6;
+        limiter.knee.value = 10;
+        limiter.ratio.value = 4;
+        limiter.attack.value = 0.003;
+        limiter.release.value = 0.12;
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.value = 1.05;
+
+        const convolver = ctx.createConvolver();
+        convolver.buffer = buildRoomIR(ctx, 0.48, 3.4);
+        const wetGain = ctx.createGain();
+        wetGain.gain.value = 0.18;
+
+        dryBus = ctx.createGain();
+        dryBus.gain.value = 0.96;
+        wetBus = ctx.createGain();
+        wetBus.gain.value = 1.0;
+
+        dryBus.connect(limiter);
+        wetBus.connect(convolver);
+        convolver.connect(wetGain);
+        wetGain.connect(limiter);
+
+        limiter.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        SAMPLE_LIST.forEach((name) => decodeOne(ctx, name));
+      }
     }
     if (ctx && ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
 
-  // Nốt nhạc có ADSR mượt & bộ lọc ấm như nhạc cụ thật (kèn đồng, chuông, đàn hạc, trống trận)
-  function voice(freq, dur, opts = {}) {
-    const c = ensure();
-    if (!c) return;
-    const {
-      type = 'sine',
-      vol = 0.12,
-      slideTo = null,
-      delay = 0,
-      attack = 0.012,
-      cutoff = 4200,
-      detune = 0
-    } = opts;
-    const t0 = c.currentTime + delay;
-    const osc = c.createOscillator();
-    const flt = c.createBiquadFilter();
-    const g = c.createGain();
-
-    osc.type = type;
-    osc.detune.value = detune;
-    osc.frequency.setValueAtTime(Math.max(20, freq), t0);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
-
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(cutoff, t0);
-
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-    osc.connect(flt);
-    flt.connect(g);
-    g.connect(c.destination);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.03);
-  }
-
-  // Giả lập tiếng Kèn Đồng (Brass Horn) dày & hào hùng bằng 2 oscillator lệch nhẹ + lowpass mở dần
-  function brassNote(freq, dur, vol = 0.11, delay = 0) {
-    voice(freq, dur, { type: 'sawtooth', vol, delay, attack: 0.035, cutoff: 1750, detune: -5 });
-    voice(freq, dur, { type: 'triangle', vol: vol * 0.85, delay, attack: 0.025, cutoff: 2400, detune: 5 });
-    voice(freq * 0.5, dur * 0.9, { type: 'sine', vol: vol * 0.5, delay, attack: 0.03, cutoff: 800 });
-  }
-
-  // Trống trận Timpani trầm hùng
-  function warDrum(freq = 110, dur = 0.28, vol = 0.26, delay = 0) {
-    voice(freq, dur, { type: 'sine', vol, slideTo: 32, delay, attack: 0.005, cutoff: 500 });
-    filteredNoise(dur * 0.65, 520, 95, 'lowpass', 1.1, vol * 0.7, delay);
-  }
-
-  function filteredNoise(dur, fStart, fEnd, filterType = 'bandpass', Q = 2.0, vol = 0.18, delay = 0) {
-    const c = ensure();
-    if (!c) return;
-    const t0 = c.currentTime + delay;
-    const len = Math.max(1, Math.floor(c.sampleRate * dur));
-    const buf = c.createBuffer(1, len, c.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 0.55);
+  function decodeOne(c, name) {
+    if (decodedBuffers[name] || decodingPromises[name]) return decodingPromises[name] || Promise.resolve(decodedBuffers[name]);
+    const ab = rawBytes[name];
+    if (!ab) {
+      if (typeof fetch !== 'function') return Promise.resolve(null);
+      decodingPromises[name] = fetch(`sfx/${name}.mp3`)
+        .then((r) => (r.ok ? r.arrayBuffer() : null))
+        .then((buf) => {
+          if (!buf) return null;
+          rawBytes[name] = buf;
+          return c.decodeAudioData(buf.slice(0));
+        })
+        .then((audioBuf) => {
+          if (audioBuf) decodedBuffers[name] = audioBuf;
+          return audioBuf;
+        })
+        .catch(() => null);
+      return decodingPromises[name];
     }
+    decodingPromises[name] = c
+      .decodeAudioData(ab.slice(0))
+      .then((audioBuf) => {
+        decodedBuffers[name] = audioBuf;
+        return audioBuf;
+      })
+      .catch(() => null);
+    return decodingPromises[name];
+  }
+
+  function startBufferNode(c, buf, opts) {
+    if (!buf || muted) return;
+    const {
+      vol = 0.85,
+      rate = 1.0,
+      delay = 0,
+      offset = 0,
+      maxDur = 0,
+      wet = 0.16
+    } = opts;
+
+    const t0 = c.currentTime + Math.max(0, delay);
     const src = c.createBufferSource();
     src.buffer = buf;
-
-    const flt = c.createBiquadFilter();
-    flt.type = filterType;
-    flt.Q.value = Q;
-    flt.frequency.setValueAtTime(Math.max(40, fStart), t0);
-    if (fEnd && fEnd !== fStart) {
-      flt.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), t0 + dur);
-    }
+    src.playbackRate.setValueAtTime(Math.max(0.4, Math.min(2.2, rate)), t0);
 
     const g = c.createGain();
-    g.gain.setValueAtTime(0.001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    g.gain.setValueAtTime(Math.max(0.001, vol), t0);
 
-    src.connect(flt);
-    flt.connect(g);
-    g.connect(c.destination);
-    src.start(t0);
-  }
+    const availDur = Math.max(0.05, (buf.duration - offset) / Math.max(0.4, rate));
+    const playDur = maxDur > 0 ? Math.min(availDur, maxDur) : availDur;
 
-  // ================= ÂM THANH CHIẾN ĐẤU THEO VŨ KHÍ TƯỚNG =================
-  function swordSlash(heavy = false) {
-    filteredNoise(heavy ? 0.28 : 0.16, 3800, 780, 'bandpass', 2.5, heavy ? 0.24 : 0.17);
-    voice(1760, 0.09, { type: 'triangle', vol: 0.08, slideTo: 640 });
-    voice(2640, 0.07, { type: 'sine', vol: 0.06, slideTo: 1120, delay: 0.01 });
-    warDrum(138, 0.14, heavy ? 0.24 : 0.16, 0.04);
-  }
-
-  function heavySlam(ult = false) {
-    filteredNoise(0.14, 1400, 260, 'bandpass', 1.4, 0.16);
-    const d = ult ? 0.18 : 0.05;
-    warDrum(155, ult ? 0.44 : 0.24, ult ? 0.34 : 0.22, d);
-    voice(580, 0.15, { type: 'triangle', vol: 0.095, slideTo: 410, delay: d });
-    voice(890, 0.12, { type: 'sine', vol: 0.075, slideTo: 670, delay: d + 0.01 });
-  }
-
-  function arrowIce(isIce = true, ult = false) {
-    voice(295, 0.07, { type: 'triangle', vol: 0.11, slideTo: 140 });
-    filteredNoise(0.15, 2400, 4200, 'bandpass', 3.2, 0.14, 0.02);
-    const hitT = ult ? 0.22 : 0.11;
-    if (isIce) {
-      filteredNoise(ult ? 0.32 : 0.18, 4800, 1800, 'highpass', 1.5, 0.16, hitT);
-      [2450, 3120, 3860, 2780].forEach((f, i) => {
-        if (!ult && i > 1) return;
-        voice(f, 0.15, { type: 'sine', vol: 0.07, slideTo: f * 0.86, delay: hitT + i * 0.035 });
-      });
-    } else {
-      filteredNoise(0.16, 1800, 450, 'bandpass', 1.8, 0.18, hitT);
-      warDrum(150, 0.13, 0.18, hitT);
+    if (maxDur > 0 && maxDur < availDur) {
+      const fadeStart = t0 + Math.max(0.02, playDur - 0.08);
+      g.gain.setValueAtTime(Math.max(0.001, vol), fadeStart);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + playDur);
     }
-  }
 
-  function poisonDart(ult = false) {
-    filteredNoise(0.08, 1600, 3200, 'bandpass', 4.0, 0.16);
-    voice(420, 0.06, { type: 'sine', vol: 0.12, slideTo: 840 });
-    if (ult) {
-      voice(240, 0.09, { type: 'sine', vol: 0.11, slideTo: 470, delay: 0.10 });
-      voice(285, 0.09, { type: 'sine', vol: 0.11, slideTo: 530, delay: 0.24 });
-      warDrum(130, 0.36, 0.28, 0.40);
-      filteredNoise(0.32, 950, 220, 'lowpass', 2.2, 0.24, 0.40);
-      voice(640, 0.18, { type: 'triangle', vol: 0.08, slideTo: 210, delay: 0.44 });
-    } else {
-      warDrum(175, 0.11, 0.14, 0.11);
-    }
-  }
-
-  function magicBlast(style = 'arcane', ult = false) {
-    if (style === 'laser' && ult) {
-      voice(320, 0.24, { type: 'sine', vol: 0.13, slideTo: 1720 });
-      filteredNoise(0.48, 2200, 420, 'bandpass', 1.1, 0.28, 0.22);
-      voice(145, 0.45, { type: 'sawtooth', vol: 0.16, slideTo: 48, delay: 0.22, cutoff: 1400 });
-      voice(880, 0.36, { type: 'triangle', vol: 0.11, slideTo: 440, delay: 0.22 });
-    } else if (style === 'clock' && ult) {
-      [0, 0.065, 0.12, 0.165, 0.20].forEach(t => voice(2100, 0.025, { type: 'square', vol: 0.06, slideTo: 1250, delay: t, cutoff: 3000 }));
-      voice(820, 0.26, { type: 'sine', vol: 0.12, slideTo: 170, delay: 0.22 });
-      warDrum(128, 0.40, 0.30, 0.28);
-    } else if (style === 'cards') {
-      filteredNoise(0.07, 4500, 2200, 'highpass', 2.0, 0.14);
-      const n = ult ? 3 : 1;
-      for (let i = 0; i < n; i++) {
-        const d = 0.09 + i * 0.09;
-        filteredNoise(0.12, 2000, 500, 'bandpass', 1.8, 0.16, d);
-        voice(520 + i * 145, 0.14, { type: 'triangle', vol: 0.11, slideTo: 190, delay: d });
+    src.connect(g);
+    if (dryBus) {
+      g.connect(dryBus);
+      if (wet > 0.01 && wetBus) {
+        const wg = c.createGain();
+        wg.gain.value = wet;
+        g.connect(wg);
+        wg.connect(wetBus);
       }
     } else {
-      filteredNoise(ult ? 0.34 : 0.16, 1800, 320, 'bandpass', 1.6, ult ? 0.24 : 0.15);
-      voice(ult ? 560 : 440, ult ? 0.30 : 0.14, { type: 'triangle', vol: 0.13, slideTo: 125 });
-      if (ult) warDrum(118, 0.35, 0.26, 0.12);
+      g.connect(c.destination);
+    }
+
+    const safeOffset = Math.max(0, Math.min(buf.duration - 0.02, offset));
+    if (maxDur > 0) {
+      src.start(t0, safeOffset, Math.min(buf.duration - safeOffset, maxDur * rate + 0.05));
+    } else {
+      src.start(t0, safeOffset);
     }
   }
 
-  // ================= ÂM HIỆU KHÍ THẾ ĐẶC TRƯNG RIÊNG CHO TỪNG VỊ TƯỚNG (KHI MỞ THẺ / CHỌN TƯỚNG / NÂNG CẤP) =================
+  // Phát mẫu thu âm Foley thực tế (có hỗ trợ xếp lớp nhiều âm, biến thiên tốc độ/cao độ tự nhiên)
+  function play(name, opts = {}) {
+    const c = ensure();
+    if (!c) return;
+    const ready = decodedBuffers[name];
+    if (ready) {
+      startBufferNode(c, ready, opts);
+      return;
+    }
+    const tCall = c.currentTime;
+    decodeOne(c, name).then((buf) => {
+      if (!buf || muted) return;
+      const elapsed = c.currentTime - tCall;
+      const remDelay = Math.max(0, (opts.delay || 0) - elapsed);
+      startBufferNode(c, buf, Object.assign({}, opts, { delay: remDelay }));
+    });
+  }
+
+  // Click giao diện nhẹ gọn
+  function uiTap(freq = 640, slide = 860, dur = 0.04, vol = 0.07) {
+    const c = ensure();
+    if (!c) return;
+    const t0 = c.currentTime;
+    const osc = c.createOscillator();
+    const g = c.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    osc.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g);
+    g.connect(dryBus || c.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.01);
+  }
+
+  // ================= ÂM HIỆU ĐỜI THỰC ĐẶC TRƯNG 48 VỊ TƯỚNG =================
   function heroSignature(heroId) {
     switch (heroId) {
-      case 'phong_ba': // Tiếng rút kiếm Katana ngân lạnh + gió lốc cuốn
-        voice(1320, 0.22, { type: 'sine', vol: 0.09, slideTo: 2680 });
-        filteredNoise(0.32, 900, 2800, 'bandpass', 3.0, 0.13, 0.03);
-        voice(587, 0.28, { type: 'triangle', vol: 0.08, delay: 0.08 });
+      case 'phong_ba':
+        play('sword_draw', { vol: 0.78, rate: 1.02 });
+        play('wind_howl', { vol: 0.62, delay: 0.05, maxDur: 0.95 });
         break;
-      case 'cong_ly': // Tiếng Tù Và Đại Tướng + Kiếm Vàng ngân vang
-        brassNote(293.66, 0.22, 0.10, 0);
-        brassNote(440.00, 0.34, 0.12, 0.12);
-        voice(1760, 0.18, { type: 'sine', vol: 0.05, delay: 0.14 });
+      case 'kiem_thanh':
+        play('sword_slash', { vol: 0.75, rate: 1.05, delay: 0 });
+        play('sword_slash2', { vol: 0.75, rate: 1.15, delay: 0.09 });
+        play('sword_clash', { vol: 0.70, rate: 1.08, delay: 0.19 });
+        break;
+      case 'cong_ly':
+      case 'thien_than':
+        play('sword_draw', { vol: 0.75, rate: 0.94 });
+        play('gong_bell', { vol: 0.55, rate: 1.15, delay: 0.06, maxDur: 0.95 });
         break;
       case 'thai_duong':
-      case 'chien_than': // Tiếng gõ khiên đồng Sparta & trống trận
-        warDrum(125, 0.22, 0.22, 0);
-        voice(680, 0.18, { type: 'triangle', vol: 0.10, slideTo: 510, delay: 0.03 });
-        brassNote(329.63, 0.28, 0.10, 0.10);
+      case 'chien_than':
+        play('fire_ignite', { vol: 0.75, rate: 1.0 });
+        play('sword_clash', { vol: 0.72, rate: 0.92, delay: 0.05 });
         break;
-      case 'anh_vu': // Bóng tối tàng hình lướt gió + song đao bén nhọn
-        filteredNoise(0.20, 2600, 480, 'bandpass', 2.2, 0.15);
-        voice(2200, 0.07, { type: 'sine', vol: 0.08, slideTo: 950, delay: 0.06 });
-        voice(2480, 0.08, { type: 'sine', vol: 0.08, slideTo: 1100, delay: 0.13 });
+      case 'ho_ve_anh_sang':
+      case 'cung_bang':
+      case 'dieu_thuyen':
+      case 'phu_thuy_bang':
+        play('ice_shatter', { vol: 0.72, rate: 1.06 });
+        play('wind_howl', { vol: 0.48, rate: 1.15, maxDur: 0.8 });
         break;
-      case 'cung_bang': // Gió tuyết lạnh + chuông băng pha lê
-        filteredNoise(0.28, 1800, 3600, 'bandpass', 3.6, 0.10);
-        [2093, 2637, 3136].forEach((f, i) => voice(f, 0.22, { type: 'sine', vol: 0.065, delay: i * 0.06 }));
+      case 'anh_vu':
+      case 'dao_khach':
+      case 'tho_san_moi':
+        play('sword_draw', { vol: 0.78, rate: 1.18 });
+        play('sword_slash2', { vol: 0.76, rate: 1.15, delay: 0.08 });
         break;
-      case 'nam_doc': // Còi trinh sát tinh nghịch
-        voice(587, 0.08, { type: 'sine', vol: 0.10, slideTo: 784, delay: 0 });
-        voice(784, 0.08, { type: 'sine', vol: 0.10, slideTo: 987, delay: 0.09 });
-        voice(1174, 0.14, { type: 'triangle', vol: 0.09, delay: 0.18 });
+      case 'nam_doc':
+      case 'chuot_doc':
+        play('poison_boil', { vol: 0.75, maxDur: 0.85 });
         break;
-      case 'ung_nhan': // Tiếng chim ưng ngân cao vút + lên dây nỏ
-        voice(1860, 0.22, { type: 'sine', vol: 0.085, slideTo: 1240 });
-        voice(1560, 0.18, { type: 'triangle', vol: 0.07, slideTo: 980, delay: 0.08 });
+      case 'ung_nhan':
+      case 'xa_thu_vu_tru':
+      case 'tho_san_dem':
+        play('arrow_shoot', { vol: 0.82, rate: 1.0 });
+        play('arrow_hit', { vol: 0.72, delay: 0.16 });
         break;
-      case 'thoi_gian': // Tiếng lên dây cót đồng hồ cơ nhanh + tiếng búng thời không
-        [0, 0.045, 0.09, 0.135].forEach(t => voice(1850 + t * 1500, 0.025, { type: 'square', vol: 0.05, cutoff: 2800, delay: t }));
-        voice(987.77, 0.24, { type: 'sine', vol: 0.10, slideTo: 1480, delay: 0.18 });
+      case 'thoi_gian':
+        play('clock_tick', { vol: 0.80, maxDur: 0.75 });
         break;
-      case 'nguyet_anh': // Chuông đền Huyết Nguyệt trầm huyền bí + lưỡi liềm ngân
-        voice(220, 0.42, { type: 'sine', vol: 0.14 });
-        voice(659.25, 0.36, { type: 'triangle', vol: 0.09, delay: 0.04 });
-        voice(987.77, 0.30, { type: 'sine', vol: 0.07, delay: 0.10 });
+      case 'nguyet_anh':
+      case 'huyet_vuong':
+        play('sword_slash2', { vol: 0.78, rate: 0.88 });
+        play('wind_gale', { vol: 0.55, rate: 0.95, maxDur: 0.85 });
         break;
-      case 'than_bai': // Tiếng xào bộ bài ma thuật xoẹt-tách
-        [0, 0.03, 0.06, 0.09, 0.12].forEach(t => filteredNoise(0.035, 3800, 2000, 'highpass', 1.8, 0.11, t));
-        voice(880, 0.18, { type: 'triangle', vol: 0.09, delay: 0.16 });
+      case 'than_bai':
+        play('card_riffle', { vol: 0.88, rate: 1.0 });
         break;
-      case 'ho_ly': // Chuông mê hoặc ngân lung linh
-        [784, 987.77, 1174.66, 1567.98].forEach((f, i) => voice(f, 0.22, { type: 'sine', vol: 0.075, delay: i * 0.055 }));
+      case 'cam_ca':
+      case 'tinh_tu':
+        play('harp_strum', { vol: 0.78, maxDur: 1.1 });
         break;
-      case 'quang_cau': // Hợp âm lăng kính ánh sáng rực rỡ
-        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => voice(f, 0.24, { type: 'triangle', vol: 0.065, delay: i * 0.04 }));
+      case 'ho_ly':
+      case 'quang_cau':
+        play('magic_shimmer', { vol: 0.72, maxDur: 0.9 });
         break;
-      case 'tinh_tu': // Đàn hạc sao trời êm dịu
-        [587.33, 739.99, 880, 1174.66].forEach((f, i) => voice(f, 0.28, { type: 'sine', vol: 0.08, delay: i * 0.065 }));
+      case 'ngo_khong':
+        play('weapon_spin', { vol: 0.85, maxDur: 0.85 });
         break;
-      case 'ngo_khong': // Tiếng múa Gậy Như Ý vù-vù xé gió + chuông kim cô vang dội
-        filteredNoise(0.28, 700, 2400, 'bandpass', 2.4, 0.16);
-        voice(320, 0.14, { type: 'triangle', vol: 0.12, slideTo: 640 });
-        voice(1318.5, 0.25, { type: 'sine', vol: 0.085, delay: 0.12 });
+      case 'quyen_vuong':
+      case 'ky_si_rong':
+        play('dragon_roar', { vol: 0.78, maxDur: 0.9 });
+        play('fire_ignite', { vol: 0.72, delay: 0.05 });
         break;
-      case 'kiem_thanh': // Tiếng lướt kiếm Alpha cực tốc 3 nhịp sắc lẹm
-        [0, 0.06, 0.12].forEach((t, i) => {
-          filteredNoise(0.06, 3600, 1400, 'bandpass', 3.0, 0.13, t);
-          voice(1400 + i * 350, 0.07, { type: 'sine', vol: 0.08, slideTo: 800, delay: t });
-        });
+      case 'hoa_vuong':
+        play('fire_roar', { vol: 0.78, maxDur: 0.95 });
         break;
-      case 'ba_vuong': // Tiếng gầm chiến vương trầm dữ dội & đại đao băng rít
-        brassNote(146.83, 0.32, 0.14, 0);
-        filteredNoise(0.24, 1600, 420, 'bandpass', 1.8, 0.15, 0.05);
+      case 'lu_bo':
+      case 'quy_kiem':
+      case 'ba_vuong':
+      case 'may_cat':
+        play('staff_swing', { vol: 0.85, rate: 0.82 });
+        play('sword_impale', { vol: 0.75, delay: 0.06, maxDur: 0.85 });
         break;
-      case 'may_cat': // Tiếng bổ rìu sắt nặng nề
-        warDrum(115, 0.28, 0.26, 0);
-        voice(480, 0.18, { type: 'sawtooth', vol: 0.10, slideTo: 180, cutoff: 1400, delay: 0.04 });
-        break;
-      case 'trieu_van': // Tiếng thương Bạch Ngân Long rền sấm
-        filteredNoise(0.22, 1400, 3800, 'bandpass', 2.6, 0.15);
-        brassNote(392.00, 0.26, 0.11, 0.06);
-        voice(1568, 0.20, { type: 'triangle', vol: 0.08, delay: 0.10 });
-        break;
-      case 'quy_kiem': // Đôi cánh Quỷ Vương vỗ gió + hợp âm tận thế trầm hùng
-        filteredNoise(0.32, 500, 140, 'lowpass', 1.2, 0.22);
-        brassNote(110.00, 0.42, 0.14, 0.04);
-        brassNote(164.81, 0.38, 0.11, 0.08);
+      case 'trieu_van':
+      case 'than_sam':
+        play('thunder_strike', { vol: 0.75, maxDur: 1.0 });
         break;
       case 'hoang_tu':
-      case 'than_ca_sau': // Địa chấn đá vỡ & quyền trượng sa mạc
-        warDrum(105, 0.32, 0.26, 0);
-        brassNote(220.00, 0.28, 0.11, 0.05);
+      case 'than_ca_sau':
+      case 'nguoi_da':
+        play('rock_smash', { vol: 0.78, maxDur: 0.85 });
         break;
-      case 'tho_san_dem': // Tiếng lẫy nỏ bạc & dơi đêm vỗ cánh
-        voice(2400, 0.06, { type: 'triangle', vol: 0.09, slideTo: 1200 });
-        filteredNoise(0.18, 2800, 1200, 'bandpass', 2.8, 0.12, 0.04);
-        break;
-      case 'phao_thu': // Tiếng còi tên lửa rít vui nhộn
-        voice(480, 0.22, { type: 'sine', vol: 0.10, slideTo: 1420 });
-        warDrum(140, 0.18, 0.18, 0.18);
-        break;
+      case 'tay_sung':
       case 'nha_tham_hiem':
-      case 'tay_sung': // Tiếng nạp đạn súng ánh sáng đôi
-        voice(980, 0.08, { type: 'triangle', vol: 0.09, slideTo: 1680 });
-        voice(1180, 0.09, { type: 'triangle', vol: 0.09, slideTo: 1960, delay: 0.08 });
+        play('gun_shot', { vol: 0.75, rate: 1.08 });
         break;
-      case 'nu_hoang_gai': // 3 Quả cầu hư không ngân âm trầm
-        [261.63, 311.13, 392.00].forEach((f, i) => voice(f, 0.28, { type: 'sawtooth', vol: 0.08, cutoff: 1200, delay: i * 0.05 }));
+      case 'sung_hai_tac':
+      case 'phao_thu':
+        play('cannon_blast', { vol: 0.78, maxDur: 0.9 });
         break;
-      case 'nguoi_may': // Tiếng dòng điện cao thế xẹt lửa
-        [0, 0.05, 0.10].forEach(t => voice(340 + t * 2200, 0.045, { type: 'sawtooth', vol: 0.09, cutoff: 2600, delay: t }));
+      case 'nguoi_may':
+      case 'cai_nguc':
+        play('chain_rattle', { vol: 0.85 });
         break;
-      case 'cam_ca': // Hợp âm Đại Cầm Sư du dương 5 nốt
-        [523.25, 659.25, 783.99, 987.77, 1318.5].forEach((f, i) => voice(f, 0.34, { type: 'sine', vol: 0.08, delay: i * 0.05 }));
-        break;
-      case 'hoa_vuong': // Tiếng lửa bùng cháy dữ dội
-        filteredNoise(0.30, 950, 280, 'lowpass', 1.5, 0.22);
-        voice(360, 0.22, { type: 'triangle', vol: 0.10, slideTo: 140 });
+      case 'nu_hoang_gai':
+        play('staff_swing', { vol: 0.78, rate: 1.15 });
+        play('poison_boil', { vol: 0.55, delay: 0.06, maxDur: 0.7 });
         break;
       default:
-        voice(440, 0.12, { type: 'triangle', vol: 0.08, slideTo: 587 });
+        play('sword_slash', { vol: 0.75 });
+    }
+  }
+
+  // ================= 1. KHỞI ĐỘNG TỤ CHIÊU & VUNG VŨ KHÍ ĐỜI THỰC =================
+  function skillCastWindup(heroId, vfx) {
+    switch (vfx) {
+      // GIÓ & KIẾM PHONG BA: Tuốt kiếm khỏi vỏ thép thật + Gió bão hú thật!
+      case 'tornado_slash':
+        play('sword_draw', { vol: 0.88, rate: 1.0 });
+        play('wind_howl', { vol: 0.82, delay: 0.04, maxDur: 1.25 });
+        break;
+
+      case 'alpha_strike':
+        play('sword_draw', { vol: 0.88, rate: 1.12 });
+        play('staff_swing', { vol: 0.75, rate: 1.25, delay: 0.08 });
+        break;
+
+      // XOAY PHI ĐAO / XOAY GẬY NHƯ Ý / XOAY ĐẠI ĐAO NGOÀI ĐỜI THẬT (VÙ-VÙ-VÙ-VÙ!)
+      case 'monkey_cyclone':
+        play('weapon_spin', { vol: 0.96, rate: 0.96 });
+        play('staff_swing', { vol: 0.82, rate: 0.90, delay: 0.06 });
+        break;
+
+      case 'death_lotus_daggers':
+        play('sword_draw', { vol: 0.80, rate: 1.26 });
+        play('weapon_spin', { vol: 0.92, rate: 1.18, delay: 0.04 });
+        break;
+
+      case 'rage_cleave':
+      case 'desert_storm':
+        play('weapon_spin', { vol: 0.92, rate: 0.84 });
+        if (vfx === 'desert_storm') play('wind_howl', { vol: 0.78, rate: 0.88, maxDur: 1.2 });
+        break;
+
+      // ĐẠI KIẾM / HỌA KÍCH / CHIẾN RÌU VUNG LÊN TRỜI TRƯỚC KHI CẮM XUỐNG ĐẤT!
+      case 'sky_sword':
+      case 'halberd_conqueror':
+      case 'world_ender':
+      case 'guillotine_axe':
+        play('sword_draw', { vol: 0.88, rate: vfx === 'sky_sword' ? 0.96 : 0.84 });
+        play('wind_gale', { vol: 0.65, rate: 1.05, delay: 0.04, maxDur: 0.65 });
+        if (vfx === 'world_ender' || vfx === 'halberd_conqueror') {
+          play('dragon_roar', { vol: 0.62, rate: 0.92, delay: 0.02, maxDur: 0.7 });
+        }
+        break;
+
+      case 'death_mark_x':
+      case 'predator_leap':
+        if (vfx === 'predator_leap') play('dragon_roar', { vol: 0.80, rate: 1.12, maxDur: 0.75 });
+        else play('sword_draw', { vol: 0.85, rate: 1.20 });
+        play('staff_swing', { vol: 0.78, rate: 1.18, delay: 0.06 });
+        break;
+
+      // LỬA THẬT & RỒNG LỬA GẦM THẬT!
+      case 'flame_dragon_dive':
+      case 'dragon_kick':
+        play('dragon_roar', { vol: 0.88, rate: vfx === 'dragon_kick' ? 1.08 : 0.95 });
+        play('fire_ignite', { vol: 0.90, delay: 0.04 });
+        break;
+
+      case 'inferno_meteor':
+      case 'solar_flare':
+        play('fire_ignite', { vol: 0.92, rate: 0.96 });
+        play('fire_roar', { vol: 0.68, delay: 0.08, maxDur: 0.8 });
+        break;
+
+      // BĂNG TUYẾT & GIÓ BẮC CỰC HÚ THẬT!
+      case 'blizzard_lotus':
+      case 'ice_arrow':
+      case 'frozen_tomb_spikes':
+      case 'glacial_fissure_shield':
+        play('wind_howl', { vol: 0.80, rate: 1.12, maxDur: 1.1 });
+        if (vfx === 'ice_arrow') play('arrow_shoot', { vol: 0.88, rate: 0.92, delay: 0.05 });
+        else play('ice_crystal', { vol: 0.62, delay: 0.04, maxDur: 0.75 });
+        break;
+
+      // SẤM SÉT TỤ MÂY DÔNG & THƯƠNG RỒNG!
+      case 'thunder_bird':
+      case 'dragon_spear':
+        play('wind_gale', { vol: 0.72, rate: 1.12, maxDur: 0.75 });
+        if (vfx === 'dragon_spear') play('staff_swing', { vol: 0.85, rate: 0.95, delay: 0.04 });
+        break;
+
+      // CUNG TÊN, SÚNG, ĐẠI BÁC & TÊN LỬA THẬT!
+      case 'silver_bolts':
+      case 'sun_arrow_rain':
+        play('arrow_shoot', { vol: 0.90, rate: 0.95 });
+        play('arrow_shoot', { vol: 0.82, rate: 1.08, delay: 0.12 });
+        break;
+
+      case 'culling_barrage':
+      case 'bullet_time_cone':
+        play('sword_clash', { vol: 0.60, rate: 1.55, maxDur: 0.18 });
+        play('gun_shot', { vol: 0.72, rate: 1.12, delay: 0.08 });
+        break;
+
+      case 'mega_rocket':
+        play('cannon_blast', { vol: 0.82, rate: 1.18, maxDur: 0.65 });
+        play('wind_gale', { vol: 0.75, rate: 1.25, delay: 0.04, maxDur: 0.65 });
+        break;
+
+      case 'venom_spray_bolts':
+        play('arrow_shoot', { vol: 0.85, rate: 1.18 });
+        break;
+
+      case 'mushroom_bomb':
+        play('staff_swing', { vol: 0.78, rate: 1.30 });
+        play('staff_swing', { vol: 0.72, rate: 1.45, delay: 0.16 });
+        break;
+
+      // XÍCH SẮT QUĂNG LENG KENG THẬT!
+      case 'rocket_grab':
+      case 'soul_prison_box':
+        play('chain_rattle', { vol: 0.92, rate: 1.0 });
+        play('chain_rattle', { vol: 0.82, rate: 1.12, delay: 0.18 });
+        break;
+
+      // ĐỒNG HỒ CƠ TÍCH TẮC THẬT!
+      case 'chrono_rewind':
+        play('clock_tick', { vol: 0.92, maxDur: 0.72 });
+        break;
+
+      // XÀO BÀI THẬT!
+      case 'destiny_cards':
+        play('card_riffle', { vol: 0.95, rate: 1.02 });
+        break;
+
+      // MA PHÁP, HỒ LY, HUYẾT NGUYỆT
+      case 'charm_foxfire':
+        play('fire_ignite', { vol: 0.78, rate: 1.15 });
+        play('magic_shimmer', { vol: 0.65, maxDur: 0.75 });
+        break;
+
+      case 'rainbow_laser':
+      case 'trueshot_barrage':
+      case 'dark_spheres':
+        play('magic_shimmer', { vol: 0.75, rate: vfx === 'dark_spheres' ? 0.82 : 1.05, maxDur: 0.75 });
+        play('wind_gale', { vol: 0.58, rate: 1.18, delay: 0.05, maxDur: 0.65 });
+        break;
+
+      case 'blood_moon':
+      case 'crimson_plague':
+        play('wind_gale', { vol: 0.72, rate: 0.92, maxDur: 0.75 });
+        if (vfx === 'blood_moon') play('sword_draw', { vol: 0.78, rate: 0.92, delay: 0.04 });
+        break;
+
+      // ĐÀN HẠC THẬT & THIÊN SỨ!
+      case 'starlight_wish':
+      case 'crescendo_wave':
+      case 'divine_judgment_wings':
+        play('harp_strum', { vol: 0.82, rate: 1.0, maxDur: 0.95 });
+        if (vfx === 'divine_judgment_wings') play('wind_gale', { vol: 0.55, rate: 1.15, maxDur: 0.65 });
+        break;
+
+      // ĐỊA CHẤN & ĐÁ TẢNG
+      default:
+        play('staff_swing', { vol: 0.82, rate: 0.85 });
+        play('wind_gale', { vol: 0.65, rate: 0.92, maxDur: 0.6 });
+        break;
+    }
+  }
+
+  function heroAttack(heroId, isUlt = false) {
+    if (isUlt) {
+      const db = window.GAME_DATA || window.DATA;
+      const hero = (db && db.HEROES) ? db.HEROES.find((h) => h.id === heroId) : null;
+      const vfx = (hero && hero.skill && hero.skill.vfx) ? hero.skill.vfx : 'sky_sword';
+      skillCastWindup(heroId, vfx);
+      return;
+    }
+
+    // ĐÁNH THƯỜNG BẰNG ÂM THANH FOLEY VŨ KHÍ THẬT
+    switch (heroId) {
+      case 'phong_ba':
+      case 'anh_vu':
+      case 'kiem_thanh':
+      case 'dao_khach':
+      case 'tho_san_moi':
+      case 'nguyet_anh':
+        play('sword_slash', { vol: 0.72, rate: 1.05 + Math.random() * 0.1 });
+        break;
+      case 'lu_bo':
+      case 'quy_kiem':
+      case 'ba_vuong':
+      case 'may_cat':
+      case 'cong_ly':
+      case 'trieu_van':
+      case 'than_ca_sau':
+        play('sword_slash2', { vol: 0.76, rate: 0.88 + Math.random() * 0.08 });
+        break;
+      case 'ngo_khong':
+      case 'quyen_vuong':
+      case 'hoang_tu':
+      case 'thai_duong':
+      case 'chien_than':
+      case 'ho_ve_anh_sang':
+      case 'linh_khien':
+      case 'nguoi_da':
+        play('staff_swing', { vol: 0.76, rate: 0.95 + Math.random() * 0.1 });
+        break;
+      case 'cung_bang':
+      case 'ung_nhan':
+      case 'tho_san_dem':
+      case 'xa_thu_vu_tru':
+      case 'chuot_doc':
+      case 'nam_doc':
+        play('arrow_shoot', { vol: 0.76, rate: 0.98 + Math.random() * 0.1 });
+        break;
+      case 'tay_sung':
+      case 'nha_tham_hiem':
+      case 'sung_hai_tac':
+        play('gun_shot', { vol: 0.68, rate: 1.0 + Math.random() * 0.1 });
+        break;
+      case 'phao_thu':
+        play('cannon_blast', { vol: 0.65, rate: 1.15, maxDur: 0.55 });
+        break;
+      case 'hoa_vuong':
+      case 'ky_si_rong':
+      case 'ho_ly':
+        play('fire_ignite', { vol: 0.65, rate: 1.15, maxDur: 0.5 });
+        break;
+      case 'dieu_thuyen':
+      case 'phu_thuy_bang':
+        play('ice_crystal', { vol: 0.55, rate: 1.2, maxDur: 0.45 });
+        break;
+      case 'nguoi_may':
+      case 'cai_nguc':
+        play('chain_rattle', { vol: 0.68, rate: 1.1, maxDur: 0.35 });
+        break;
+      case 'than_bai':
+        play('card_riffle', { vol: 0.70, rate: 1.2, maxDur: 0.35 });
+        break;
+      case 'cam_ca':
+      case 'tinh_tu':
+      case 'thien_than':
+        play('harp_strum', { vol: 0.58, rate: 1.15, maxDur: 0.55 });
+        break;
+      default:
+        play('staff_swing', { vol: 0.68, rate: 1.1 });
+    }
+  }
+
+  // ================= 2. VA CHẠM ĐÁNH THƯỜNG ĐỜI THỰC =================
+  function basicImpact(heroId) {
+    switch (heroId) {
+      case 'cung_bang':
+      case 'dieu_thuyen':
+      case 'phu_thuy_bang':
+      case 'ho_ve_anh_sang':
+        play('ice_shatter', { vol: 0.68, rate: 1.15, maxDur: 0.55 });
+        break;
+      case 'than_sam':
+      case 'trieu_van':
+      case 'nguoi_may':
+        play('thunder_strike', { vol: 0.58, rate: 1.25, maxDur: 0.65 });
+        break;
+      case 'hoa_vuong':
+      case 'ky_si_rong':
+      case 'thai_duong':
+      case 'chien_than':
+      case 'quyen_vuong':
+        play('fire_ignite', { vol: 0.72, rate: 1.05, maxDur: 0.6 });
+        break;
+      case 'sung_hai_tac':
+      case 'phao_thu':
+        play('explosion', { vol: 0.68, rate: 1.12, maxDur: 0.65 });
+        break;
+      case 'nam_doc':
+      case 'chuot_doc':
+        play('poison_boil', { vol: 0.68, rate: 1.15, maxDur: 0.55 });
+        break;
+      case 'ung_nhan':
+      case 'xa_thu_vu_tru':
+      case 'tho_san_dem':
+      case 'tay_sung':
+      case 'nha_tham_hiem':
+        play('arrow_hit', { vol: 0.78, rate: 0.96 + Math.random() * 0.1 });
+        break;
+      case 'phong_ba':
+      case 'kiem_thanh':
+      case 'anh_vu':
+      case 'dao_khach':
+      case 'tho_san_moi':
+      case 'lu_bo':
+      case 'quy_kiem':
+      case 'may_cat':
+      case 'ba_vuong':
+      case 'cong_ly':
+        play('sword_clash', { vol: 0.75, rate: 0.94 + Math.random() * 0.14 });
+        play('arrow_hit', { vol: 0.65, rate: 0.9 });
+        break;
+      default:
+        play('arrow_hit', { vol: 0.72, rate: 0.95 });
+    }
+  }
+
+  // ================= 3. BÙNG NỔ TUYỆT KỸ ĐỜI THỰC 100% =================
+  function skillImpact(heroId, vfx) {
+    switch (vfx) {
+      // --- 1. GIÓ LỐC THẬT + LIÊN HOÀN CHÉM KIẾM THÉP THẬT ---
+      case 'tornado_slash':
+        play('wind_gale', { vol: 0.92, rate: 1.0 });
+        play('wind_howl', { vol: 0.75, rate: 1.08, maxDur: 1.1 });
+        play('sword_slash',  { vol: 0.85, rate: 1.00, delay: 0.00 });
+        play('sword_slash2', { vol: 0.85, rate: 1.08, delay: 0.07 });
+        play('sword_slash',  { vol: 0.85, rate: 1.16, delay: 0.14 });
+        play('sword_clash',  { vol: 0.85, rate: 1.05, delay: 0.21 });
+        play('sword_impale', { vol: 0.88, rate: 1.04, delay: 0.28 });
+        break;
+
+      case 'alpha_strike':
+        play('sword_slash',  { vol: 0.88, rate: 1.05, delay: 0.00 });
+        play('sword_slash2', { vol: 0.88, rate: 1.14, delay: 0.065 });
+        play('sword_slash',  { vol: 0.88, rate: 1.22, delay: 0.13 });
+        play('sword_clash',  { vol: 0.90, rate: 1.00, delay: 0.20 });
+        break;
+
+      // --- 2. XOAY GẬY NHƯ Ý / XOAY PHI ĐAO / XOAY ĐẠI ĐAO NGOÀI ĐỜI THẬT ---
+      case 'monkey_cyclone':
+        play('weapon_spin', { vol: 0.98, rate: 0.90 });
+        play('wind_gale',   { vol: 0.82, rate: 0.96, delay: 0.02 });
+        play('rock_smash',  { vol: 0.85, rate: 0.95, delay: 0.14 });
+        play('gong_bell',   { vol: 0.65, rate: 1.12, delay: 0.14, maxDur: 0.95 });
+        break;
+
+      case 'death_lotus_daggers':
+        play('weapon_spin', { vol: 0.92, rate: 1.15 });
+        for (let i = 0; i < 6; i++) {
+          const t = i * 0.055;
+          play(i % 2 === 0 ? 'sword_slash' : 'sword_slash2', { vol: 0.78, rate: 1.22 + (i % 3) * 0.08, delay: t });
+          play('arrow_hit', { vol: 0.74, rate: 1.15, delay: t + 0.02 });
+        }
+        break;
+
+      case 'rage_cleave':
+        play('weapon_spin',  { vol: 0.92, rate: 0.82 });
+        play('sword_slash2', { vol: 0.90, rate: 0.85, delay: 0.04 });
+        play('sword_impale', { vol: 0.92, rate: 0.92, delay: 0.12 });
+        break;
+
+      // --- 3. ĐẠI KIẾM / HỌA KÍCH / QUỶ KIẾM / CHIẾN RÌU CẮM PHẬP NGẬP ĐẤT ĐÁ THẬT ---
+      case 'sky_sword':
+        play('sword_impale', { vol: 1.00, rate: 0.96 });
+        play('gong_bell',    { vol: 0.72, rate: 1.02, delay: 0.06 });
+        break;
+
+      case 'halberd_conqueror':
+      case 'world_ender':
+      case 'guillotine_axe':
+        play('sword_impale', { vol: 1.00, rate: 0.88 });
+        play('sword_clash',  { vol: 0.85, rate: 0.84, delay: 0.05 });
+        if (vfx === 'halberd_conqueror') play('fire_roar', { vol: 0.72, delay: 0.06, maxDur: 1.0 });
+        break;
+
+      case 'death_mark_x':
+      case 'predator_leap':
+        play('sword_slash',  { vol: 0.90, rate: 1.12, delay: 0 });
+        play('sword_slash2', { vol: 0.92, rate: 0.95, delay: 0.08 });
+        play('sword_impale', { vol: 0.88, rate: 1.06, delay: 0.15 });
+        break;
+
+      // --- 4. BIỂN LỬA CHÁY RỰC THẬT & RỒNG LỬA KHÈ LỬA THẬT ---
+      case 'flame_dragon_dive':
+      case 'dragon_kick':
+        play('fire_roar',   { vol: 0.98, rate: 0.96 });
+        play('fire_ignite', { vol: 0.90, rate: 0.92, delay: 0.03 });
+        play('explosion',   { vol: 0.78, rate: 0.95, delay: 0.06 });
+        break;
+
+      case 'inferno_meteor':
+      case 'solar_flare':
+        play('fire_roar',   { vol: 0.98, rate: 1.0 });
+        if (vfx === 'solar_flare') {
+          play('sword_impale', { vol: 0.88, rate: 0.96, delay: 0.02 });
+        } else {
+          play('explosion',  { vol: 0.88, rate: 0.94, delay: 0.02 });
+          play('rock_smash', { vol: 0.75, delay: 0.08 });
+        }
+        break;
+
+      // --- 5. BĂNG VỠ RĂNG RẮC & BÃO TUYẾT THẬT ---
+      case 'ice_arrow':
+      case 'blizzard_lotus':
+      case 'frozen_tomb_spikes':
+      case 'glacial_fissure_shield':
+        play('ice_shatter', { vol: 0.96, rate: 1.0 });
+        if (vfx === 'blizzard_lotus' || vfx === 'frozen_tomb_spikes') {
+          play('ice_shatter', { vol: 0.85, rate: 0.86, delay: 0.16 });
+          play('wind_howl',   { vol: 0.70, rate: 1.10, maxDur: 1.05 });
+        } else if (vfx === 'ice_arrow') {
+          play('arrow_hit',   { vol: 0.88, rate: 0.92 });
+        } else {
+          play('rock_smash',  { vol: 0.72, rate: 1.15, delay: 0.04 });
+        }
+        break;
+
+      // --- 6. SẤM SÉT ĐÁNH ĐOÀNG & SẤM RỀN THẬT ---
+      case 'thunder_bird':
+      case 'dragon_spear':
+        play('thunder_strike', { vol: 0.98, rate: 1.0 });
+        if (vfx === 'dragon_spear') {
+          play('sword_impale', { vol: 0.86, rate: 1.02, delay: 0.03 });
+        }
+        break;
+
+      // --- 7. SÚNG BẮN LIÊN THANH, ĐẠI BÁC HẢI TẶC, TÊN LỬA & MƯA TÊN THẬT ---
+      case 'culling_barrage':
+        for (let i = 0; i < 6; i++) {
+          play('gun_shot', { vol: 0.78, rate: 1.06 + (i % 3) * 0.06, delay: i * 0.058 });
+        }
+        break;
+
+      case 'bullet_time_cone':
+        for (let i = 0; i < 5; i++) {
+          play(i === 0 || i === 4 ? 'cannon_blast' : 'gun_shot', {
+            vol: 0.84,
+            rate: 0.95 + (i % 2) * 0.08,
+            delay: i * 0.068,
+            maxDur: 0.75
+          });
+        }
+        break;
+
+      case 'mega_rocket':
+        play('cannon_blast', { vol: 0.98, rate: 0.92 });
+        play('explosion',    { vol: 0.96, rate: 0.96, delay: 0.05 });
+        play('fire_roar',    { vol: 0.78, delay: 0.08, maxDur: 1.0 });
+        break;
+
+      case 'silver_bolts':
+      case 'sun_arrow_rain':
+        for (let i = 0; i < 5; i++) {
+          const t = i * 0.062;
+          play('arrow_shoot', { vol: 0.82, rate: 0.96 + i * 0.05, delay: t });
+          play('arrow_hit',   { vol: 0.84, rate: 0.95 + (i % 2) * 0.08, delay: t + 0.045 });
+        }
+        break;
+
+      // --- 8. NẤM ĐỘC & NỎ ĐỘC SÔI BỌT THẬT ---
+      case 'venom_spray_bolts':
+        for (let i = 0; i < 4; i++) {
+          play('arrow_shoot', { vol: 0.80, rate: 1.15 + i * 0.04, delay: i * 0.055 });
+          play('arrow_hit',   { vol: 0.76, rate: 1.1, delay: i * 0.055 + 0.04 });
+        }
+        play('poison_boil', { vol: 0.88, delay: 0.08 });
+        break;
+
+      case 'mushroom_bomb':
+        play('explosion',   { vol: 0.78, rate: 1.12, maxDur: 0.65 });
+        play('poison_boil', { vol: 0.95, delay: 0.03 });
+        break;
+
+      // --- 9. ĐỒNG HỒ TUA NGƯỢC THỜI GIAN & XÍCH SẮT THẬT ---
+      case 'chrono_rewind':
+        play('rewind_whoosh', { vol: 0.92, rate: 1.0 });
+        play('gong_bell',     { vol: 0.82, rate: 1.08, delay: 0.16 });
+        break;
+
+      case 'rocket_grab':
+      case 'soul_prison_box':
+        play('chain_rattle', { vol: 0.95, rate: 0.92 });
+        play('sword_clash',  { vol: 0.85, rate: 0.88, delay: 0.04 });
+        if (vfx === 'rocket_grab') {
+          play('thunder_strike', { vol: 0.78, rate: 1.15, delay: 0.06, maxDur: 0.95 });
+        } else {
+          play('gong_bell', { vol: 0.76, rate: 0.85, delay: 0.05 });
+        }
+        break;
+
+      // --- 10. LÁ BÀI, LỬA HỒ LY, PHÁO ÁNH SÁNG, HUYẾT NGUYỆT ---
+      case 'destiny_cards':
+        for (let i = 0; i < 3; i++) {
+          play('card_riffle', { vol: 0.82, rate: 1.15 + i * 0.1, delay: i * 0.085, maxDur: 0.32 });
+          play('arrow_hit',   { vol: 0.78, rate: 1.12, delay: i * 0.085 + 0.05 });
+        }
+        play('magic_shimmer', { vol: 0.72, delay: 0.08 });
+        break;
+
+      case 'charm_foxfire':
+        play('fire_ignite', { vol: 0.85, rate: 1.08, delay: 0 });
+        play('fire_ignite', { vol: 0.85, rate: 1.16, delay: 0.09 });
+        play('fire_roar',   { vol: 0.85, rate: 1.04, delay: 0.16, maxDur: 1.0 });
+        break;
+
+      case 'rainbow_laser':
+      case 'trueshot_barrage':
+        play('wind_gale',     { vol: 0.88, rate: 1.15 });
+        play('explosion',     { vol: 0.82, rate: 1.05, delay: 0.02 });
+        play('magic_shimmer', { vol: 0.88, rate: 1.02, delay: 0.02 });
+        break;
+
+      case 'dark_spheres':
+        play('explosion',   { vol: 0.90, rate: 0.88 });
+        play('fire_ignite', { vol: 0.82, rate: 0.82, delay: 0.04 });
+        break;
+
+      case 'blood_moon':
+      case 'crimson_plague':
+        if (vfx === 'blood_moon') {
+          play('sword_slash2', { vol: 0.92, rate: 0.86 });
+          play('wind_gale',    { vol: 0.82, rate: 0.94, delay: 0.02 });
+        } else {
+          play('poison_boil',  { vol: 0.88, rate: 0.86 });
+          play('fire_ignite',  { vol: 0.75, rate: 0.84, delay: 0.04 });
+        }
+        break;
+
+      // --- 11. ĐỊA CHẤN ĐÁ TẢNG & BÃO CÁT SA MẠC THẬT ---
+      case 'cataclysm_crater':
+      case 'unstoppable_rock':
+      case 'desert_storm':
+        if (vfx === 'desert_storm') {
+          play('weapon_spin', { vol: 0.92, rate: 0.84 });
+          play('wind_howl',   { vol: 0.85, rate: 0.92, maxDur: 1.15 });
+        }
+        play('rock_smash',   { vol: 0.98, rate: 0.92 });
+        play('sword_impale', { vol: 0.90, rate: 0.88, delay: 0.03 });
+        break;
+
+      // --- 12. ĐÀN HẠC THẬT & THÁNH KIẾM HỘ MỆNH ---
+      case 'starlight_wish':
+      case 'crescendo_wave':
+      case 'divine_judgment_wings':
+        play('harp_strum', { vol: 0.92, rate: 1.0 });
+        if (vfx === 'divine_judgment_wings') {
+          play('sword_impale', { vol: 0.72, rate: 1.08, delay: 0.06 });
+          play('gong_bell',    { vol: 0.65, rate: 1.15, delay: 0.08 });
+        } else {
+          play('magic_shimmer', { vol: 0.72, delay: 0.06 });
+        }
+        break;
+
+      default:
+        play('sword_impale', { vol: 0.92 });
     }
   }
 
@@ -294,154 +867,59 @@ window.SFX = (() => {
     toggle() { muted = !muted; return !muted; },
     isOn() { return !muted; },
 
-    click() { voice(560, 0.045, { type: 'sine', vol: 0.065, slideTo: 760 }); },
-    tab() { voice(420, 0.055, { type: 'triangle', vol: 0.07, slideTo: 620 }); },
+    click() { uiTap(640, 860, 0.038, 0.07); },
+    tab() { uiTap(480, 700, 0.045, 0.07); },
 
-    // Tiếng khóa giáp & gài vũ khí kim loại khi mặc/tháo Trang Bị MOBA
     equipWear() {
-      filteredNoise(0.06, 2600, 900, 'bandpass', 2.4, 0.14);
-      voice(320, 0.08, { type: 'triangle', vol: 0.12, slideTo: 180 });
-      voice(1240, 0.12, { type: 'sine', vol: 0.08, slideTo: 1680, delay: 0.05 });
+      play('sword_clash', { vol: 0.72, rate: 1.12 });
     },
     equipRemove() {
-      voice(620, 0.08, { type: 'triangle', vol: 0.09, slideTo: 310 });
-      filteredNoise(0.05, 1600, 700, 'bandpass', 2.0, 0.10, 0.02);
+      play('staff_swing', { vol: 0.65, rate: 1.25 });
     },
 
-    // Tiếng túi tiền vàng leng keng khi mua bán / nhận thưởng
     coinGain() {
-      [1568, 2093, 2637].forEach((f, i) => voice(f, 0.13, { type: 'sine', vol: 0.075, delay: i * 0.045 }));
+      play('ice_crystal', { vol: 0.58, rate: 1.25, maxDur: 0.55 });
     },
 
-    // Tiếng đổi đối thủ / chạm trán nảy lửa trên bàn cờ PvP
     roll() {
-      filteredNoise(0.09, 2400, 850, 'bandpass', 2.0, 0.13);
-      warDrum(130, 0.14, 0.16, 0.02);
-      voice(520, 0.09, { type: 'triangle', vol: 0.08, slideTo: 740, delay: 0.04 });
+      play('sword_slash', { vol: 0.70, rate: 1.08 });
     },
 
-    // Phát âm hiệu riêng của từng vị tướng!
     heroSignature,
+    heroAttack,
+    basicImpact,
+    skillImpact,
 
-    heroAttack(heroId, isUlt = false) {
-      switch (heroId) {
-        case 'phong_ba':
-        case 'anh_vu':
-        case 'kiem_thanh':
-        case 'ba_vuong':
-          swordSlash(isUlt);
-          if (isUlt && (heroId === 'phong_ba' || heroId === 'kiem_thanh')) {
-            setTimeout(() => swordSlash(false), 140);
-            setTimeout(() => swordSlash(true), 280);
-          }
-          break;
-        case 'cong_ly':
-        case 'thai_duong':
-        case 'chien_than':
-        case 'linh_khien':
-        case 'ngo_khong':
-        case 'may_cat':
-        case 'trieu_van':
-        case 'quy_kiem':
-        case 'hoang_tu':
-        case 'than_ca_sau':
-        case 'nguoi_may':
-          heavySlam(isUlt);
-          break;
-        case 'cung_bang':
-          arrowIce(true, isUlt);
-          break;
-        case 'ung_nhan':
-        case 'tho_san_dem':
-          arrowIce(false, isUlt);
-          break;
-        case 'tay_sung':
-        case 'nha_tham_hiem':
-          magicBlast('cards', isUlt);
-          break;
-        case 'phao_thu':
-        case 'hoa_vuong':
-          poisonDart(isUlt);
-          break;
-        case 'nam_doc':
-          poisonDart(isUlt);
-          break;
-        case 'quang_cau':
-          magicBlast('laser', isUlt);
-          break;
-        case 'thoi_gian':
-          magicBlast('clock', isUlt);
-          break;
-        case 'than_bai':
-          magicBlast('cards', isUlt);
-          break;
-        case 'tinh_tu':
-        case 'cam_ca':
-          if (isUlt) this.heal();
-          else magicBlast('arcane', false);
-          break;
-        default:
-          magicBlast('arcane', isUlt);
-      }
+    hit() {
+      play('arrow_hit', { vol: 0.75 });
     },
-
-    hit() { warDrum(135, 0.11, 0.18); },
     crit() {
-      warDrum(165, 0.17, 0.26);
-      filteredNoise(0.15, 2800, 350, 'bandpass', 1.3, 0.22);
-      voice(960, 0.10, { type: 'triangle', vol: 0.10, slideTo: 380, delay: 0.01 });
+      play('sword_clash', { vol: 0.82, rate: 1.04 });
+      play('arrow_hit', { vol: 0.75, rate: 0.92 });
     },
     skill() {
-      filteredNoise(0.18, 800, 2600, 'bandpass', 2.2, 0.14);
-      voice(360, 0.16, { type: 'sine', vol: 0.10, slideTo: 720 });
+      play('magic_shimmer', { vol: 0.65, maxDur: 0.7 });
     },
     heal() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => voice(f, 0.26, { type: 'sine', vol: 0.095, delay: i * 0.065 }));
+      play('harp_strum', { vol: 0.78, maxDur: 1.1 });
     },
 
-    // ================= CƯỜNG HÓA LÒ RÈN: Hút hồn thẻ + Búa đập đe thép KENG + Hào quang tướng =================
     enhanceForge(heroId = null, skillUp = false) {
-      // 3 nhịp hút năng lượng thẻ nguyên liệu tăng tốc
-      [0, 0.09, 0.17].forEach((t, i) => {
-        voice(240 + i * 110, 0.09, { type: 'sine', vol: 0.11, slideTo: 420 + i * 150, delay: t });
-        filteredNoise(0.07, 900 + i * 400, 1800, 'bandpass', 2.5, 0.10, t);
-      });
-      // Nhát búa lò rèn đập đe thép KENG!
-      warDrum(145, 0.24, 0.24, 0.26);
-      voice(1180, 0.26, { type: 'triangle', vol: 0.12, slideTo: 1120, delay: 0.26 });
-      voice(1770, 0.22, { type: 'sine', vol: 0.08, delay: 0.26 });
-      // Hợp âm thăng cấp ấm
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        voice(f, 0.22, { type: 'triangle', vol: 0.09, delay: 0.30 + i * 0.055 });
-      });
-      if (skillUp) {
-        // Nổ thêm hồi kèn vàng khi lên cấp Tuyệt Kỹ!
-        brassNote(783.99, 0.20, 0.11, 0.52);
-        brassNote(1046.5, 0.35, 0.13, 0.65);
-      }
-      if (heroId) setTimeout(() => heroSignature(heroId), 440);
+      play('sword_clash', { vol: 0.75, rate: 0.95, delay: 0 });
+      play('sword_clash', { vol: 0.78, rate: 1.08, delay: 0.14 });
+      play('gong_bell',   { vol: 0.75, rate: 1.12, delay: 0.28 });
+      if (skillUp) play('harp_strum', { vol: 0.78, delay: 0.34, maxDur: 1.2 });
+      if (heroId) setTimeout(() => heroSignature(heroId), 480);
     },
 
     levelUp(heroId = null) {
       this.enhanceForge(heroId, false);
     },
 
-    // ================= TIẾN HÓA / TẾ ĐÀN: Tụ ấn sấm sét -> Phá phong ấn ẦM -> Kèn đồng Thăng Hoa + Khí thế Tướng =================
-    evolveAscend(heroId = null, rarity = 3) {
-      // Tụ năng lượng rung trầm vút lên
-      voice(110, 0.36, { type: 'sawtooth', vol: 0.14, slideTo: 440, cutoff: 1200 });
-      filteredNoise(0.36, 400, 3200, 'bandpass', 2.0, 0.18);
-      // Nổ vỡ phong ấn!
-      warDrum(160, 0.45, 0.32, 0.35);
-      filteredNoise(0.38, 2800, 220, 'lowpass', 1.1, 0.24, 0.35);
-      // Kèn đồng & chuông thánh thăng bậc (bậc Cam/Đỏ Rồng ngân cao hơn!)
-      const notes = rarity >= 4
-        ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
-        : [440, 554.37, 659.25, 880];
-      notes.forEach((f, i) => {
-        brassNote(f, 0.32, 0.11, 0.38 + i * 0.08);
-        voice(f * 2, 0.24, { type: 'sine', vol: 0.055, delay: 0.40 + i * 0.08 });
-      });
+    evolveAscend(heroId = null) {
+      play('wind_gale',     { vol: 0.78, rate: 1.08 });
+      play('gong_bell',     { vol: 0.88, rate: 1.0, delay: 0.22 });
+      play('magic_shimmer', { vol: 0.85, delay: 0.25 });
       if (heroId) setTimeout(() => heroSignature(heroId), 680);
     },
 
@@ -449,41 +927,16 @@ window.SFX = (() => {
       this.evolveAscend(heroId, 4);
     },
 
-    // ================= NHẠC HIỆU KẾT QUẢ TRẬN ĐẤU (DÀN KÈN ĐỒNG & TRỐNG TRẬN HOÀNH TRÁNG) =================
     win(mvpHeroId = null) {
-      // Trống trận mở màn + Fanfare Kèn Đồng Khải Hoàn (C5 - G4 - C5 - E5 - G5 ===> Hợp âm C Major lớn!)
-      warDrum(120, 0.22, 0.26, 0);
-      warDrum(135, 0.22, 0.24, 0.13);
-      const melody = [
-        { f: 523.25, d: 0.13, t: 0.00 },
-        { f: 392.00, d: 0.11, t: 0.13 },
-        { f: 523.25, d: 0.13, t: 0.24 },
-        { f: 659.25, d: 0.16, t: 0.37 },
-        { f: 783.99, d: 0.20, t: 0.53 },
-        { f: 1046.50, d: 0.58, t: 0.73 }
-      ];
-      melody.forEach(n => brassNote(n.f, n.d + 0.06, 0.12, n.t));
-      // Bè hòa âm dày ở nốt kết Khải Hoàn (0.73s)
-      warDrum(110, 0.48, 0.30, 0.73);
-      brassNote(523.25, 0.58, 0.10, 0.73);
-      brassNote(659.25, 0.58, 0.10, 0.73);
-      // Tiếng vàng chiến lợi phẩm lấp lánh
-      [1568, 2093, 2637].forEach((f, i) => voice(f, 0.20, { type: 'sine', vol: 0.06, delay: 0.82 + i * 0.06 }));
-      if (mvpHeroId) setTimeout(() => heroSignature(mvpHeroId), 920);
+      play('gong_bell',     { vol: 0.82, rate: 1.05, delay: 0 });
+      play('harp_strum',    { vol: 0.88, rate: 1.0,  delay: 0.12 });
+      play('magic_shimmer', { vol: 0.82, rate: 1.05, delay: 0.35 });
+      if (mvpHeroId) setTimeout(() => heroSignature(mvpHeroId), 880);
     },
 
     lose() {
-      // Hồi tù và trầm buồn bi tráng trên nền trống trầm (Dm -> Bb -> A -> Dm)
-      warDrum(95, 0.42, 0.24, 0);
-      filteredNoise(0.55, 700, 180, 'lowpass', 1.2, 0.14, 0.05);
-      const dirge = [
-        { f: 293.66, d: 0.26, t: 0.02 }, // D4
-        { f: 261.63, d: 0.26, t: 0.28 }, // C4
-        { f: 233.08, d: 0.28, t: 0.54 }, // Bb3
-        { f: 220.00, d: 0.55, t: 0.82 }  // A3
-      ];
-      dirge.forEach(n => brassNote(n.f, n.d + 0.08, 0.105, n.t));
-      voice(146.83, 0.65, { type: 'sine', vol: 0.15, delay: 0.82, cutoff: 400 });
+      play('gong_bell', { vol: 0.82, rate: 0.72 });
+      play('wind_howl', { vol: 0.68, rate: 0.85, delay: 0.08, maxDur: 1.4 });
     }
   };
 })();

@@ -1,4 +1,4 @@
-// ZELDA ARENA: Liên Minh Công Nghệ – Core Game Engine
+// Zelda Arena – Core Game Engine
 (() => {
   const SAVE_KEY = 'zelda_arena_save_v4';
   const D = window.GAME_DATA;
@@ -403,8 +403,8 @@
         </div>
 
         <div class="home-footer-strip">
-          <span>${ART.ico('gift', 14)} Code mới: <b style="color:#e8c87d">ANHUNG32</b> • <b style="color:#e8c87d">ZELDAPHONE</b></span>
-          <button class="mini-act-btn" id="btn-quick-codex">Thư Viện (32) &raquo;</button>
+          <span>${ART.ico('gift', 14)} Code mới: <b style="color:#e8c87d">ZELDA48</b> • <b style="color:#e8c87d">ANHUNG32</b></span>
+          <button class="mini-act-btn" id="btn-quick-codex">Thư Viện (${D.HEROES.length}) &raquo;</button>
         </div>
       </div>
     `;
@@ -709,7 +709,7 @@
     const btnDemo = document.getElementById('btn-demo-skill');
     if (btnDemo) {
       btnDemo.onclick = () => {
-        SFX.skill();
+        SFX.click();
         openSkillDemoModal(card, hero);
       };
     }
@@ -735,40 +735,71 @@
     }
   }
 
-  // Modal Biểu diễn Xuất Chiêu riêng của từng tướng trên bàn cờ mini
+  // Modal Biểu diễn Xuất Chiêu riêng của từng tướng trên bàn cờ 2x3 đầy đủ 2 hàng (Hàng Trước & Hàng Sau)
   function openSkillDemoModal(card, hero) {
-    const dummy = makeCard('linh_khien', 10, 0);
+    const dummyFront = makeCard('linh_khien', 15, 0);
+    const dummyBack  = makeCard('linh_phep', 15, 1);
+    const allySide   = makeCard('tinh_tu', 20, 2);
     openModal(`
       <div class="sec-head">
-        <span class="sec-title">🎬 Xuất Chiêu: ${hero.skill.name}</span>
+        <span class="sec-title">Xuất Chiêu: ${hero.skill.name}</span>
         <button class="back-btn" id="m-demo-close">Đóng</button>
       </div>
-      <div class="arena-stage dark-theme" id="demo-arena">
-        <div class="board-grid6">
-          <div class="board-cell" id="bcell-e-0"><div class="bunit-wrap" id="bunit-e-0">${ART.renderCardHTML(dummy)}</div></div>
-          <div class="board-cell" id="bcell-e-1"><div class="bunit-wrap" id="bunit-e-1">${ART.renderCardHTML(dummy)}</div></div>
-          <div class="board-cell" id="bcell-e-2"><div class="bunit-wrap" id="bunit-e-2">${ART.renderCardHTML(dummy)}</div></div>
+      <div class="arena-stage dark-theme" id="demo-arena" style="padding:8px 6px">
+        <div class="board-grid6" style="gap:7px">
+          <div class="board-cell" id="bcell-e-3"><div class="bunit-wrap" id="bunit-e-3">${ART.renderCardHTML(dummyBack, { hideLv: true })}</div></div>
+          <div class="board-cell" id="bcell-e-4"><div class="bunit-wrap" id="bunit-e-4">${ART.renderCardHTML(dummyBack, { hideLv: true })}</div></div>
+          <div class="board-cell" id="bcell-e-5"><div class="bunit-wrap" id="bunit-e-5">${ART.renderCardHTML(dummyBack, { hideLv: true })}</div></div>
+          <div class="board-cell" id="bcell-e-0"><div class="bunit-wrap" id="bunit-e-0">${ART.renderCardHTML(dummyFront, { hideLv: true })}</div></div>
+          <div class="board-cell" id="bcell-e-1"><div class="bunit-wrap" id="bunit-e-1">${ART.renderCardHTML(dummyFront, { hideLv: true })}</div></div>
+          <div class="board-cell" id="bcell-e-2"><div class="bunit-wrap" id="bunit-e-2">${ART.renderCardHTML(dummyFront, { hideLv: true })}</div></div>
         </div>
-        <div style="height:42px"></div>
-        <div class="board-grid6">
-          <div class="board-cell" id="bcell-a-0"></div>
+        <div style="height:22px"></div>
+        <div class="board-grid6" style="gap:7px">
+          <div class="board-cell" id="bcell-a-0"><div class="bunit-wrap" id="bunit-a-0">${ART.renderCardHTML(allySide, { hideLv: true })}</div></div>
           <div class="board-cell" id="bcell-a-1"><div class="bunit-wrap" id="bunit-a-1">${ART.renderCardHTML(card, { leader: true })}</div></div>
-          <div class="board-cell" id="bcell-a-2"></div>
+          <div class="board-cell" id="bcell-a-2"><div class="bunit-wrap" id="bunit-a-2">${ART.renderCardHTML(allySide, { hideLv: true })}</div></div>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
-        <button class="primary-btn" id="btn-replay-basic">⚔️ Đánh Thường</button>
-        <button class="primary-btn gold-btn" id="btn-replay-demo">⚡ Tung Tuyệt Kỹ</button>
+      <div style="display:grid;grid-template-columns:1fr 1.25fr;gap:8px;margin-top:9px">
+        <button class="primary-btn" id="btn-replay-basic">Đánh Thường</button>
+        <button class="primary-btn gold-btn" id="btn-replay-demo">Tung Tuyệt Kỹ</button>
       </div>
     `);
     const fakeActor = { side: 'ally', slot: 1, hero };
+    const getDemoTargets = () => {
+      const tp = hero.skill.type;
+      if (tp.startsWith('heal_') || tp === 'self_shield') {
+        return tp === 'self_shield' || tp === 'heal_one'
+          ? [{ side: 'ally', slot: 1 }]
+          : [{ side: 'ally', slot: 0 }, { side: 'ally', slot: 1 }, { side: 'ally', slot: 2 }];
+      }
+      if (tp === 'col_pierce' || tp === 'col_pierce_crit') {
+        return [{ side: 'enemy', slot: 1 }, { side: 'enemy', slot: 4 }];
+      }
+      if (tp === 'row_front_stun') {
+        return [{ side: 'enemy', slot: 0 }, { side: 'enemy', slot: 1 }, { side: 'enemy', slot: 2 }];
+      }
+      if (tp === 'row_back') {
+        return [{ side: 'enemy', slot: 3 }, { side: 'enemy', slot: 4 }, { side: 'enemy', slot: 5 }];
+      }
+      if (tp === 'back_snipe') {
+        return [{ side: 'enemy', slot: 4 }];
+      }
+      if (tp === 'aoe_3') {
+        return [{ side: 'enemy', slot: 0 }, { side: 'enemy', slot: 2 }, { side: 'enemy', slot: 4 }];
+      }
+      if (tp === 'aoe_all' || tp === 'aoe_all_heal' || tp === 'aoe_front_splash') {
+        return [
+          { side: 'enemy', slot: 0 }, { side: 'enemy', slot: 1 }, { side: 'enemy', slot: 2 },
+          { side: 'enemy', slot: 3 }, { side: 'enemy', slot: 4 }, { side: 'enemy', slot: 5 }
+        ];
+      }
+      return [{ side: 'enemy', slot: 1 }];
+    };
     const fireUlt = () => {
       SFX.heroAttack(hero.id, true);
-      const isHeal = hero.skill.type.includes('heal');
-      const fakeTargets = isHeal
-        ? [{ side: 'ally', slot: 1 }]
-        : [{ side: 'enemy', slot: 1 }, { side: 'enemy', slot: 0 }, { side: 'enemy', slot: 2 }];
-      if (window.VFX) window.VFX.playSkill(fakeActor, fakeTargets, 1);
+      if (window.VFX) window.VFX.playSkill(fakeActor, getDemoTargets(), 1);
     };
     const fireBasic = () => {
       SFX.heroAttack(hero.id, false);
@@ -1387,7 +1418,7 @@
       </div>
 
       <div style="background:#101520;border:1.5px solid var(--gold);border-radius:9px;padding:10px;margin-bottom:10px">
-        <div style="font-weight:800;font-size:12.5px;color:var(--gold-bright);margin-bottom:6px">🔑 Nhập Giftcode ZELDA ARENA</div>
+        <div style="font-weight:800;font-size:12.5px;color:var(--gold-bright);margin-bottom:6px">🔑 Nhập Giftcode Zelda Arena</div>
         <div style="display:flex;gap:6px;margin-bottom:7px">
           <input id="code-inp" placeholder="Nhập mã code..." style="flex:1;background:#090c12;border:1px solid #475569;border-radius:6px;padding:7px 9px;color:#fff;font-family:inherit;font-weight:700;text-transform:uppercase">
           <button class="mini-act-btn" id="btn-claim-code" style="padding:0 14px;font-size:12px">NHẬN</button>
@@ -1669,11 +1700,14 @@
     if (!ui.pvpEnemy) rollPvpOpponent(false);
     const en = ui.pvpEnemy;
 
-    const enemyGrid = en.cells.map((c, idx) => `
-      <div class="board-cell">
-        ${c ? ART.renderCardHTML(c) : ''}
-      </div>
-    `).join('');
+    const enemyGrid = [3, 4, 5, 0, 1, 2].map((idx) => {
+      const c = en.cells[idx];
+      return `
+        <div class="board-cell">
+          ${c ? ART.renderCardHTML(c) : ''}
+        </div>
+      `;
+    }).join('');
 
     const playerGrid = state.formation.map((id, idx) => {
       const c = id ? getCard(id) : null;
@@ -1862,21 +1896,25 @@
 
   function renderBattleView(root) {
     const b = ui.battle;
-    const drawSide = (units, isEnemy) => units.map((u, idx) => {
-      if (!u) return `<div class="board-cell"></div>`;
-      const hpPct = Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100));
-      const mpPct = Math.max(0, Math.min(100, (u.mp / u.cd) * 100));
-      return `
-        <div class="board-cell" id="bcell-${isEnemy ? 'e' : 'a'}-${idx}">
-          <div class="bunit-wrap ${u.hp <= 0 ? 'dead' : ''}" id="bunit-${isEnemy ? 'e' : 'a'}-${idx}">
-            ${ART.renderCardHTML(u.card, { hideLv: false })}
-            <div class="bunit-bars">
-              <div class="hp-mini ${isEnemy ? 'enemy' : ''}"><i style="width:${hpPct}%"></i></div>
-              <div class="mp-mini"><i style="width:${mpPct}%"></i></div>
+    const drawSide = (units, isEnemy) => {
+      const order = isEnemy ? [3, 4, 5, 0, 1, 2] : [0, 1, 2, 3, 4, 5];
+      return order.map((idx) => {
+        const u = units[idx];
+        if (!u) return `<div class="board-cell" id="bcell-${isEnemy ? 'e' : 'a'}-${idx}"></div>`;
+        const hpPct = Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100));
+        const mpPct = Math.max(0, Math.min(100, (u.mp / u.cd) * 100));
+        return `
+          <div class="board-cell" id="bcell-${isEnemy ? 'e' : 'a'}-${idx}">
+            <div class="bunit-wrap ${u.hp <= 0 ? 'dead' : ''}" id="bunit-${isEnemy ? 'e' : 'a'}-${idx}">
+              ${ART.renderCardHTML(u.card, { hideLv: false })}
+              <div class="bunit-bars">
+                <div class="hp-mini ${isEnemy ? 'enemy' : ''}"><i style="width:${hpPct}%"></i></div>
+                <div class="mp-mini"><i style="width:${mpPct}%"></i></div>
+              </div>
             </div>
-          </div>
-        </div>`;
-    }).join('');
+          </div>`;
+      }).join('');
+    };
 
     root.innerHTML = `
       <div class="arena-stage ${b.theme}">
@@ -2086,10 +2124,11 @@
         if (!ui.battle || ui.battle.finished) return;
       }
 
+      const playPostSfx = !silent && !window.VFX;
       switch (sk.type) {
         case 'heal_one':
           if (vfxTargets[0]) applyHeal(vfxTargets[0], baseAtk * skillMult, silent);
-          if (!silent) SFX.heal();
+          if (playPostSfx) SFX.heal();
           break;
         case 'heal_all':
         case 'heal_shield_all':
@@ -2097,19 +2136,19 @@
             applyHeal(f, baseAtk * skillMult, silent);
             if (sk.type === 'heal_shield_all') f.shield += Math.round(baseAtk * 0.45);
           });
-          if (!silent) SFX.heal();
+          if (playPostSfx) SFX.heal();
           break;
         case 'self_shield':
           actor.shield += Math.round(actor.maxHp * 0.28);
           applyHeal(actor, actor.maxHp * 0.12, silent);
-          if (!silent) SFX.heal();
+          if (playPostSfx) SFX.heal();
           break;
         case 'col_pierce':
         case 'col_pierce_crit':
           vfxTargets.forEach(t =>
             applyDamage(actor, t, baseAtk * skillMult, isMag, sk.type === 'col_pierce_crit' ? 0.4 : 0, silent)
           );
-          if (!silent) SFX.crit();
+          if (playPostSfx) SFX.crit();
           break;
         case 'row_front_stun':
         case 'aoe_front_splash':
@@ -2121,28 +2160,28 @@
           } else {
             actor.shield += Math.round(actor.maxHp * 0.22);
           }
-          if (!silent) SFX.hit();
+          if (playPostSfx) SFX.hit();
           break;
         case 'row_back':
         case 'back_snipe':
           vfxTargets.forEach(t => applyDamage(actor, t, baseAtk * skillMult, isMag, 0, silent));
           if (sk.type === 'row_back') applyHeal(actor, baseAtk * 0.5, silent);
-          if (!silent) SFX.hit();
+          if (playPostSfx) SFX.hit();
           break;
         case 'assassinate':
           if (vfxTargets[0]) applyDamage(actor, vfxTargets[0], baseAtk * skillMult, isMag, 0.25, silent);
-          if (!silent) SFX.crit();
+          if (playPostSfx) SFX.crit();
           break;
         case 'aoe_3':
           random3Picks.forEach(t => applyDamage(actor, t, baseAtk * skillMult, isMag, 0, silent));
-          if (!silent) SFX.hit();
+          if (playPostSfx) SFX.hit();
           break;
         case 'aoe_all':
         case 'aoe_all_heal':
           vfxTargets.forEach(t => applyDamage(actor, t, baseAtk * skillMult, isMag, 0, silent));
           if (sk.type === 'aoe_all_heal') applyHeal(actor, actor.maxHp * 0.25, silent);
           else actor.shield += Math.round(baseAtk * 0.7);
-          if (!silent) SFX.crit();
+          if (playPostSfx) SFX.crit();
           break;
         default:
           if (vfxTargets[0]) {
@@ -2150,7 +2189,7 @@
             if (sk.type === 'single_blind') vfxTargets[0].blind = true;
             if (sk.type === 'taunt_shield') actor.shield += Math.round(actor.maxHp * 0.28);
           }
-          if (!silent) SFX.hit();
+          if (playPostSfx) SFX.hit();
       }
     } else {
       // ĐÁNH THƯỜNG CÓ LAO THẺ 3D / ĐẠN NGUYÊN TỐ RIÊNG + ÂM THANH VŨ KHÍ!
@@ -2328,8 +2367,8 @@
   function renderShop(root) {
     root.innerHTML = `
       <div class="sec-head">
-        <span class="sec-title">CỬA HÀNG & CHIÊU MỘ (32 TƯỚNG)</span>
-        <button class="mini-act-btn" id="shop-open-codex">Thư viện 32</button>
+        <span class="sec-title">CỬA HÀNG & CHIÊU MỘ (${D.HEROES.length} TƯỚNG)</span>
+        <button class="mini-act-btn" id="shop-open-codex">Thư viện ${D.HEROES.length}</button>
       </div>
 
       <!-- 3 GÓI QUAY TƯỚNG GACHA -->

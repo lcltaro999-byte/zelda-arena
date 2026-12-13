@@ -1,4 +1,4 @@
-// Cơ sở dữ liệu ZELDA ARENA: 32 Thẻ Tướng Chibi MOBA Kinh Điển & 16 Trang Bị Chuẩn MOBA
+// Cơ sở dữ liệu Zelda Arena: 48 Thẻ Tướng Chibi 3D Tràn Khung & 16 Trang Bị Chuẩn MOBA
 window.GAME_DATA = {
   RARITIES: [
     { id: 0, code: 'white',  name: 'Trắng',    stars: 2, maxLv: 30,  cost: 4,  mult: 0.65, color: '#94a3b8', border: '#475569', mats: null },
@@ -90,6 +90,24 @@ window.GAME_DATA = {
       skill: { name: 'Bàn Tay Hỏa Tiễn', cd: 2, type: 'back_snipe', vfx: 'rocket_grab', mult: 2.25, desc: 'Phóng Bàn Tay Sắt nối xích điện kéo giật 1 chủ lực HÀNG SAU địch ra trước mặt & giật sét 225% Công VL!' },
       leader: { name: 'Lá Chắn Năng Lượng', stat: 'arm', pct: 32, desc: '+32% Giáp & Kháng phép toàn đội' }
     },
+    {
+      id: 'nguoi_da', name: 'Khổng Lồ Thạch Sơn', title: 'Cự Nhân Đá Tảng Dung Nham', role: 'tank', baseRarity: 2,
+      hp: 1980, ad: 176, ap: 0, arm: 68, mr: 46,
+      skill: { name: 'Không Thể Cản Phá', cd: 3, type: 'row_front_stun', vfx: 'unstoppable_rock', mult: 1.78, desc: 'Hóa thiên thạch đá dung nham húc tung toàn bộ HÀNG TRƯỚC địch (178% Công VL) và bật Giáp Đá Hoa Cương!' },
+      leader: { name: 'Giáp Đá Hoa Cương', stat: 'arm', pct: 34, desc: '+34% Giáp & Kháng phép toàn đội' }
+    },
+    {
+      id: 'chuot_doc', name: 'Xạ Thủ Độc Dược', title: 'Kẻ Phục Kích Nỏ Ngầm Hắc Ám', role: 'archer', baseRarity: 2,
+      hp: 1170, ad: 256, ap: 0, arm: 22, mr: 24,
+      skill: { name: 'Nhắm Mắt Bắn Càn', cd: 2, type: 'row_back', vfx: 'venom_spray_bolts', mult: 1.96, desc: 'Khai hỏa nỏ máy liên hoàn tẩm độc lục huỳnh quang xuyên thủng toàn bộ HÀNG SAU địch (196% Công VL)!' },
+      leader: { name: 'Độc Dược Ăn Mòn', stat: 'ad', pct: 20, desc: '+20% Công vật lý cho toàn đội' }
+    },
+    {
+      id: 'ho_ve_anh_sang', name: 'Hộ Vệ Khiên Băng', title: 'Trái Tim Khổng Lồ Tuyết Sơn', role: 'support', baseRarity: 2,
+      hp: 1560, ad: 0, ap: 218, arm: 46, mr: 48,
+      skill: { name: 'Băng Địa Chấn', cd: 3, type: 'heal_shield_all', vfx: 'glacial_fissure_shield', mult: 1.42, desc: 'Nện Đại Khiên Tuyết Sơn dựng vách chắn pha lê bảo hộ và hồi máu toàn đội (142% Công phép)!' },
+      leader: { name: 'Nấp Sau Ta Này', stat: 'hp', pct: 21, desc: '+21% Máu tối đa cho toàn đội' }
+    },
 
     // --- Bậc Tinh Anh Tím 5★ ---
     {
@@ -170,6 +188,42 @@ window.GAME_DATA = {
       skill: { name: 'Triệu Hồi Hỏa Thần', cd: 2, type: 'aoe_3', vfx: 'inferno_meteor', mult: 1.92, desc: 'Giáng thiên thạch Lửa Địa Ngục nổ tung thiêu đốt 3 kẻ địch với 192% Công phép!' },
       leader: { name: 'Hỏa Ngục Thiêu Đốt', stat: 'ap', pct: 24, desc: '+24% Công phép cho toàn đội' }
     },
+    {
+      id: 'cai_nguc', name: 'Cai Ngục Xiềng Xích', title: 'Kẻ Gặt Hồn Lồng Đèn Xanh', role: 'support', baseRarity: 3,
+      hp: 1620, ad: 0, ap: 262, arm: 48, mr: 52,
+      skill: { name: 'Đóng Hộp U Minh', cd: 2, type: 'aoe_front_splash', vfx: 'soul_prison_box', mult: 1.95, desc: 'Quăng lưỡi hái xích lục dựng 5 bức tường Ngục Tù Linh Hồn giam cầm nổ 195% Công phép Hàng Trước & lan 50% Hàng Sau!' },
+      leader: { name: 'Lồng Đèn Đoạt Hồn', stat: 'hp', pct: 24, desc: '+24% Máu tối đa cho toàn đội' }
+    },
+    {
+      id: 'ky_si_rong', name: 'Long Nữ Hỏa Diệm', title: 'Chiến Binh Huyết Thống Hỏa Long', role: 'tank', baseRarity: 3,
+      hp: 2060, ad: 208, ap: 0, arm: 68, mr: 58,
+      skill: { name: 'Hóa Thân Hỏa Long', cd: 3, type: 'row_front_stun', vfx: 'flame_dragon_dive', mult: 1.75, desc: 'Hóa thành Cự Long Lửa lao xuống khè biển lửa thiêu đốt toàn bộ HÀNG TRƯỚC địch (175% Công VL) và bật Giáp Rồng!' },
+      leader: { name: 'Huyết Thống Cự Long', stat: 'arm', pct: 37, desc: '+37% Giáp & Kháng phép toàn đội' }
+    },
+    {
+      id: 'sung_hai_tac', name: 'Nữ Hoàng Hải Tặc', title: 'Thuyền Trưởng Song Súng Đại Dương', role: 'archer', baseRarity: 3,
+      hp: 1260, ad: 292, ap: 0, arm: 25, mr: 26,
+      skill: { name: 'Bão Đạn Hải Tặc', cd: 3, type: 'aoe_all', vfx: 'bullet_time_cone', mult: 1.75, desc: 'Cười vang khai hỏa song súng kíp vàng, quạt nón Bão Đạn Lửa càn quét TOÀN BỘ SÂN ĐỊCH (175% Công VL)!' },
+      leader: { name: 'Thợ Săn Tiền Thưởng', stat: 'ad', pct: 24, desc: '+24% Công vật lý cho toàn đội' }
+    },
+    {
+      id: 'tho_san_moi', name: 'Mãnh Thú Rừng Xanh', title: 'Chúa Tể Săn Đêm Móng Vuốt Bạc', role: 'warrior', baseRarity: 3,
+      hp: 1420, ad: 304, ap: 0, arm: 34, mr: 30,
+      skill: { name: 'Khao Khát Săn Mồi', cd: 2, type: 'assassinate', vfx: 'predator_leap', mult: 2.60, desc: 'Bật Mắt Đỏ Săn Đêm vồ tới xé toạc kẻ địch THẤP MÁU NHẤT bằng song trảo bạc với 260% Công VL!' },
+      leader: { name: 'Dây Chuyền Răng Nanh', stat: 'ad', pct: 24, desc: '+24% Công vật lý cho toàn đội' }
+    },
+    {
+      id: 'huyet_vuong', name: 'Bá Tước Huyết Tộc', title: 'Chúa Tể Huyết Hải Bất Tử', role: 'mage', baseRarity: 3,
+      hp: 1520, ad: 0, ap: 278, arm: 34, mr: 46,
+      skill: { name: 'Máu Độc Truyền Nhiễm', cd: 3, type: 'aoe_all_heal', vfx: 'crimson_plague', mult: 1.66, desc: 'Trải Hồ Máu Đỏ Thẫm dưới chân toàn đội địch, kích nổ Huyết Ấn (166% Công phép) và tự hồi 25% Máu!' },
+      leader: { name: 'Khế Ước Huyết Tộc', stat: 'ap', pct: 24, desc: '+24% Công phép cho toàn đội' }
+    },
+    {
+      id: 'phu_thuy_bang', name: 'Phù Thủy Băng Vĩnh Cửu', title: 'Nữ Chúa Kỷ Băng Hà Đen', role: 'mage', baseRarity: 3,
+      hp: 1340, ad: 0, ap: 288, arm: 28, mr: 44,
+      skill: { name: 'Hầm Mộ Hàn Băng', cd: 2, type: 'aoe_3', vfx: 'frozen_tomb_spikes', mult: 1.94, desc: 'Đóng băng mặt đất triệu hồi Tảng Băng Đen sắc nhọn đâm toạc 3 kẻ địch với 194% Công phép!' },
+      leader: { name: 'Lời Nguyền Băng Đen', stat: 'ap', pct: 24, desc: '+24% Công phép cho toàn đội' }
+    },
 
     // --- Bậc Huyền Thoại Cam 6★ ---
     {
@@ -214,6 +268,36 @@ window.GAME_DATA = {
       skill: { name: 'Bùng Nổ Hắc Cầu', cd: 2, type: 'assassinate', vfx: 'dark_spheres', mult: 2.68, desc: 'Triệu tập 6 Quả Cầu Hư Không Tím Đen dội liên hoàn hủy diệt kẻ địch THẤP MÁU NHẤT với 268% Công phép!' },
       leader: { name: 'Quyền Lực Tối Thượng', stat: 'ap', pct: 27, desc: '+27% Công phép cho toàn đội' }
     },
+    {
+      id: 'than_sam', name: 'Lôi Thần Giáng Thế', title: 'Chúa Tể Lôi Đình Cửu Thiên', role: 'mage', baseRarity: 4,
+      hp: 1490, ad: 0, ap: 344, arm: 34, mr: 50,
+      skill: { name: 'Lôi Điểu Phán Quyết', cd: 2, type: 'assassinate', vfx: 'thunder_bird', mult: 2.72, desc: 'Tụ 5 Lôi Ấn Hoàng Kim hóa Phượng Hoàng Sấm Sét giáng thẳng kết liễu kẻ địch THẤP MÁU NHẤT với 272% Công phép!' },
+      leader: { name: 'Uy Nghiêm Lôi Đế', stat: 'ap', pct: 28, desc: '+28% Công phép cho toàn đội' }
+    },
+    {
+      id: 'dao_khach', name: 'Huyết Vũ Đao Khách', title: 'Nữ Sát Thủ Hoa Hồng Đẫm Máu', role: 'warrior', baseRarity: 4,
+      hp: 1410, ad: 336, ap: 0, arm: 32, mr: 32,
+      skill: { name: 'Bông Sen Tử Thần', cd: 2, type: 'aoe_3', vfx: 'death_lotus_daggers', mult: 2.15, desc: 'Tốc biến xoay tít 360 độ phóng cơn lốc Phi Đao Đỏ Rực găm nát 3 kẻ địch với 215% Công VL!' },
+      leader: { name: 'Vũ Điệu Phi Đao', stat: 'ad', pct: 27, desc: '+27% Công vật lý cho toàn đội' }
+    },
+    {
+      id: 'quyen_vuong', name: 'Thần Quyền Hộ Pháp', title: 'Võ Thần Nộ Long Cước', role: 'warrior', baseRarity: 4,
+      hp: 1660, ad: 334, ap: 0, arm: 44, mr: 42,
+      skill: { name: 'Nộ Long Cước', cd: 2, type: 'col_pierce_crit', vfx: 'dragon_kick', mult: 2.52, desc: 'Phóng Sóng Âm áp sát, tung cú đá Nộ Long Cước hóa Rồng Lửa sút văng mục tiêu xuyên CỘT DỌC (252% Công VL, xuyên 40% Giáp)!' },
+      leader: { name: 'Long Quyền Vô Ảnh', stat: 'ad', pct: 27, desc: '+27% Công vật lý cho toàn đội' }
+    },
+    {
+      id: 'xa_thu_vu_tru', name: 'Xạ Thủ Mặt Trời', title: 'Thần Tiễn Quang Minh Bất Tận', role: 'archer', baseRarity: 4,
+      hp: 1390, ad: 342, ap: 0, arm: 30, mr: 32,
+      skill: { name: 'Mưa Tên Ánh Dương', cd: 2, type: 'col_pierce_crit', vfx: 'sun_arrow_rain', mult: 2.46, desc: 'Giương Đại Cung Mặt Trời bắn Thần Tiễn Hoàng Kim xuyên suốt CỘT DỌC kèm mưa tên ánh sáng (246% Công VL, xuyên 40% Giáp)!' },
+      leader: { name: 'Quang Minh Tiễn Trận', stat: 'ad', pct: 27, desc: '+27% Công vật lý cho toàn đội' }
+    },
+    {
+      id: 'thien_than', name: 'Thiên Thần Phán Quyết', title: 'Đôi Cánh Thánh Quang Bất Diệt', role: 'support', baseRarity: 4,
+      hp: 1620, ad: 0, ap: 315, arm: 42, mr: 56,
+      skill: { name: 'Thánh Kiếm Hộ Mệnh', cd: 3, type: 'heal_shield_all', vfx: 'divine_judgment_wings', mult: 1.62, desc: 'Sải đôi cánh Thánh Quang Hoàng Kim ban Lá Chắn Bất Tử và hồi máu toàn đội (162% Công phép)!' },
+      leader: { name: 'Phán Quyết Tối Cao', stat: 'hp', pct: 27, desc: '+27% Máu tối đa cho toàn đội' }
+    },
 
     // --- Bậc Thần Thoại Đỏ Rồng 7★ ---
     {
@@ -227,6 +311,18 @@ window.GAME_DATA = {
       hp: 1920, ad: 365, ap: 0, arm: 52, mr: 50,
       skill: { name: 'Chiến Binh Tận Thế', cd: 2, type: 'aoe_all_heal', vfx: 'world_ender', mult: 1.82, desc: 'Bung đôi cánh Quỷ Vương phủ bóng tối, bổ Đại Kiếm Máu nổ TOÀN SÂN ĐỊCH (182% Công VL) và hút đầy 25% Máu!' },
       leader: { name: 'Huyết Ấn Tận Thế', stat: 'all', pct: 28, desc: '+28% Toàn bộ Máu, Công VL & Công Phép cả đội' }
+    },
+    {
+      id: 'lu_bo', name: 'Chiến Thần Vô Song', title: 'Chiến Thần Phương Thiên Họa Kích', role: 'warrior', baseRarity: 5,
+      hp: 1960, ad: 372, ap: 0, arm: 54, mr: 48,
+      skill: { name: 'Chiến Thần Giáng Thế', cd: 2, type: 'aoe_all_heal', vfx: 'halberd_conqueror', mult: 1.88, desc: 'Bùng nổ Huyết Long Chiến Thần, bổ Phương Thiên Họa Kích hủy diệt TOÀN SÂN ĐỊCH (188% Công VL) và hút 25% Máu!' },
+      leader: { name: 'Thiên Hạ Vô Song', stat: 'all', pct: 29, desc: '+29% Toàn bộ Máu, Công VL & Công Phép cả đội' }
+    },
+    {
+      id: 'dieu_thuyen', name: 'Tuyệt Sắc Băng Vũ', title: 'Nữ Hoàng Bão Tuyết Liên Hoa', role: 'mage', baseRarity: 5,
+      hp: 1740, ad: 0, ap: 368, arm: 44, mr: 58,
+      skill: { name: 'Bão Tuyết Liên Hoa', cd: 2, type: 'aoe_all', vfx: 'blizzard_lotus', mult: 1.86, desc: 'Khai nở Đại Pháp Trận Hoa Sen Băng trút mưa băng trùy đóng băng TOÀN BỘ SÂN ĐỊCH (186% Công phép)!' },
+      leader: { name: 'Tuyệt Thế Hàn Băng', stat: 'all', pct: 28, desc: '+28% Toàn bộ Máu, Công VL & Công Phép cả đội' }
     }
   ],
 
@@ -303,19 +399,27 @@ window.GAME_DATA = {
     {
       id: 5, name: 'Khu 6: Vực Thẳm Tận Thế', energy: 15, matDrop: 4,
       stages: [
-        { name: '6-1 Điện Thờ Hư Không',    lv: 130, gold: 110000, exp: 780, enemies: ['may_cat', 'ngo_khong', 'tho_san_dem', 'nu_hoang_gai', 'cam_ca'], equipDrop: 'eq_mu_phu_thuy' },
-        { name: '6-2 Huyết Chiến Quỷ Vương', lv: 136, gold: 140000, exp: 880, enemies: ['than_ca_sau', 'quy_kiem', 'phong_ba', 'thoi_gian', 'cam_ca'], equipDrop: 'eq_huyet_kiem' },
-        { name: '6-3 BOSS TỐI THƯỢNG: Quỷ Kiếm Hắc Ám', lv: 140, boss: true, gold: 220000, exp: 1200, enemies: ['ngo_khong', 'quy_kiem', 'trieu_van', 'nguyet_anh', 'nu_hoang_gai'], heroDrop: 'quy_kiem', equipDrop: 'eq_huyet_kiem' }
+        { name: '6-1 Điện Thờ Hư Không',    lv: 130, gold: 110000, exp: 780, enemies: ['nguoi_da', 'ngo_khong', 'sung_hai_tac', 'nu_hoang_gai', 'cai_nguc'], equipDrop: 'eq_mu_phu_thuy' },
+        { name: '6-2 Huyết Chiến Quỷ Vương', lv: 135, gold: 140000, exp: 880, enemies: ['ky_si_rong', 'quy_kiem', 'quyen_vuong', 'huyet_vuong', 'thien_than'], equipDrop: 'eq_huyet_kiem' },
+        { name: '6-3 BOSS: Quỷ Kiếm Hắc Ám', lv: 138, boss: true, gold: 195000, exp: 1100, enemies: ['ngo_khong', 'quy_kiem', 'trieu_van', 'nguyet_anh', 'thien_than'], heroDrop: 'quy_kiem', equipDrop: 'eq_huyet_kiem' }
+      ]
+    },
+    {
+      id: 6, name: 'Khu 7: Đỉnh Chiến Thần Vô Song', energy: 16, matDrop: 4,
+      stages: [
+        { name: '7-1 Điện Sấm Cửu Thiên',   lv: 139, gold: 165000, exp: 980, enemies: ['ky_si_rong', 'quyen_vuong', 'dao_khach', 'than_sam', 'thien_than'], equipDrop: 'eq_vo_cuc' },
+        { name: '7-2 Tuyết Cung Liên Hoa',  lv: 140, gold: 190000, exp: 1120, enemies: ['ho_ve_anh_sang', 'dieu_thuyen', 'xa_thu_vu_tru', 'phu_thuy_bang', 'cai_nguc'], equipDrop: 'eq_mu_phu_thuy' },
+        { name: '7-3 BOSS TỐI THƯỢNG: Chiến Thần Vô Song', lv: 140, boss: true, gold: 280000, exp: 1500, enemies: ['quyen_vuong', 'lu_bo', 'dieu_thuyen', 'than_sam', 'thien_than'], heroDrop: 'lu_bo', equipDrop: 'eq_huyet_kiem' }
       ]
     }
   ],
 
   FRIENDS: [
-    { id: 'f1', name: 'Ông Chủ Tí (Sài Gòn)', lv: 99, heroId: 'quy_kiem',   rarity: 5, heroLv: 138, quote: 'Mượn Quỷ Kiếm Hắc Ám 7★ bổ một kiếm bay cả bản đồ nè!' },
-    { id: 'f2', name: 'Anh Cả Đầu Mối HN',    lv: 96, heroId: 'ngo_khong',  rarity: 5, heroLv: 132, quote: 'Tề Thiên Đại Thánh xoay gậy Như Ý dọn sạch quái 1 nốt nhạc!' },
-    { id: 'f3', name: 'Mèo Mướp Thách Đấu',   lv: 92, heroId: 'phong_ba',   rarity: 5, heroLv: 128, quote: 'Kiếm Khách Phong Ba chém lốc xoáy Trăn Trối bao phê!' },
-    { id: 'f4', name: 'Cô Bảy Hàng Xóm',      lv: 82, heroId: 'cam_ca',     rarity: 4, heroLv: 110, quote: 'Đại Cầm Sư gảy đàn vừa hồi máu vừa bơm giáp cho cả nhà!' },
-    { id: 'f5', name: 'Chú Tư Kỳ Kèo',        lv: 75, heroId: 'trieu_van',  rarity: 4, heroLv: 105, quote: 'Long Kỵ Triệu Vân phóng thương rồng miễn phí không tính phí!' }
+    { id: 'f1', name: 'Ông Chủ Tí (Sài Gòn)', lv: 100, heroId: 'lu_bo',      rarity: 5, heroLv: 140, quote: 'Mượn Chiến Thần Vô Song 7★ quét Họa Kích 1 chiêu dọn sạch bàn cờ nè!' },
+    { id: 'f2', name: 'Anh Cả Đầu Mối HN',    lv: 98,  heroId: 'ngo_khong',  rarity: 5, heroLv: 136, quote: 'Tề Thiên Đại Thánh xoay gậy Như Ý dọn quái 1 nốt nhạc!' },
+    { id: 'f3', name: 'Cô Bảy Hàng Xóm',      lv: 94,  heroId: 'dieu_thuyen',rarity: 5, heroLv: 134, quote: 'Tuyệt Sắc Băng Vũ gọi Bão Tuyết Liên Hoa đóng băng cả đội địch!' },
+    { id: 'f4', name: 'Mèo Mướp Thách Đấu',   lv: 92,  heroId: 'than_sam',   rarity: 4, heroLv: 120, quote: 'Lôi Thần Giáng Thế phóng Lôi Điểu giật sấm sét cực đã tai!' },
+    { id: 'f5', name: 'Chú Tư Kỳ Kèo',        lv: 80,  heroId: 'quyen_vuong',rarity: 4, heroLv: 115, quote: 'Thần Quyền Hộ Pháp tung Nộ Long Cước miễn phí không tính phí!' }
   ],
 
   ARENA_LADDER: [
@@ -332,7 +436,8 @@ window.GAME_DATA = {
   ],
 
   GIFTCODES: {
-    'ANHUNG32':   { gems: 2500, gold: 500000, heroes: [{ id: 'ngo_khong', rar: 4 }, { id: 'quy_kiem', rar: 5 }, { id: 'trieu_van', rar: 4 }, { id: 'tho_san_dem', rar: 4 }], equipId: 'eq_huyet_kiem', msg: 'Nhận 4 Siêu Tướng Mới (Tề Thiên, Quỷ Kiếm 7★, Triệu Vân, Thợ Săn Đêm) + Huyết Kiếm & 2.500 Ngọc!' },
+    'ZELDA48':    { gems: 3000, gold: 600000, heroes: [{ id: 'lu_bo', rar: 5 }, { id: 'dieu_thuyen', rar: 5 }, { id: 'than_sam', rar: 4 }, { id: 'quyen_vuong', rar: 4 }], equipId: 'eq_mu_phu_thuy', msg: 'Nhận 4 Siêu Tướng Mới (Chiến Thần Vô Song 7★, Tuyệt Sắc Băng Vũ 7★, Lôi Thần, Thần Quyền) + 3.000 Ngọc!' },
+    'ANHUNG32':   { gems: 2500, gold: 500000, heroes: [{ id: 'ngo_khong', rar: 4 }, { id: 'quy_kiem', rar: 5 }, { id: 'trieu_van', rar: 4 }, { id: 'tho_san_dem', rar: 4 }], equipId: 'eq_huyet_kiem', msg: 'Nhận 4 Siêu Tướng (Tề Thiên, Quỷ Kiếm 7★, Triệu Vân, Thợ Săn Đêm) + Huyết Kiếm & 2.500 Ngọc!' },
     'ZELDAPHONE': { gems: 1500, gold: 250000, heroId: 'phong_ba', rarity: 4, equipId: 'eq_vo_cuc', msg: 'Nhận 1.500 Ngọc Đỏ, Kiếm Khách Phong Ba 6★ & Vô Cực Đại Kiếm!' },
     'TANTHU999':  { gems: 999,  gold: 150000, heroId: 'thoi_gian', rarity: 4, equipId: 'eq_truong_ts', mats: [5, 5, 3, 2, 1], msg: 'Nhận Cậu Bé Thời Gian 6★, Trượng Trường Sinh & Bộ Đá Tiến Hóa!' },
     'QUATDE888':  { gems: 888,  gold: 200000, heroId: 'phao_thu', rarity: 3, equipId: 'eq_song_kiem', msg: 'Nhận Pháo Thủ Tên Lửa 5★, 200.000 Vàng & Song Kiếm Tai Ương!' }

@@ -1,4 +1,4 @@
-// ZELDA ARENA – Hệ Thống Tự Động Kiểm Tra & Tải Nền Bản Cập Nhật Trong Game
+// Zelda Arena – Hệ Thống Tự Động Kiểm Tra & Tải Nền Bản Cập Nhật Trong Game
 // Hỗ trợ song song 2 kênh từ kho GitHub lcltaro999-byte/zelda-arena:
 //  1. Bản cập nhật nhỏ (Web OTA qua @capgo/capacitor-updater): tự tải ngầm gói .zip có SHA-256 checksum, áp dụng ngay không cần cài lại APK.
 //  2. Bản cập nhật lớn (APK qua plugin Java ApkUpdater): hiện popup thông báo -> tải APK trực tiếp trong nền game (có % / MB & nút "Chạy ngầm") -> tự mở trình cài đặt Android.
@@ -170,7 +170,7 @@ window.UPDATER = (() => {
           ]
         },
         gifts: [
-          { code: 'CAPNHAT11', gems: 500, gold: 100000, msg: 'Quà mừng hệ thống Cập Nhật Tự Động ZELDA ARENA!' }
+          { code: 'CAPNHAT11', gems: 500, gold: 100000, msg: 'Quà mừng hệ thống Cập Nhật Tự Động Zelda Arena!' }
         ]
       };
     }
@@ -338,7 +338,7 @@ window.UPDATER = (() => {
     hooks.openModal(`
       <div class="upd-modal-wrap">
         <div class="upd-badge-ver">PHIÊN BẢN MỚI v${esc(apkInfo.name || apkInfo.code)}</div>
-        <div class="upd-title">${ico} <span>CẬP NHẬT ZELDA ARENA</span></div>
+        <div class="upd-title">${ico} <span>Cập nhật Zelda Arena</span></div>
         <div class="upd-sub">
           ${apkInfo.force
             ? 'Bản cập nhật quan trọng bắt buộc nâng cấp để tiếp tục chiến đấu.'
