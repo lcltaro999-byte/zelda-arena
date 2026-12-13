@@ -1,26 +1,26 @@
 {
   "apk": {
-    "code": 2,
-    "name": "1.1",
+    "code": 3,
+    "name": "1.2",
     "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/Zelda-Arena.apk",
-    "size": "12,0 MB",
+    "size": "14,5 MB",
     "force": false,
     "notes": [
-      "Mở rộng lên 48 Thẻ Tướng Chibi 3D, Khu 7 Đỉnh Chiến Thần & mã quà ZELDA48",
-      "Đồ họa chiêu thức 2D Chibi RPG vẽ tay & Banner xuất chiêu 3D tràn khung",
-      "Hệ thống 29 âm thanh Foley đời thực: lửa cháy, gió lốc, rút kiếm, cắm kiếm, xoay gậy, sấm sét"
+      "Đại cập nhật 60 Tướng Chibi 3D, Khu 8 Thánh Địa Tinh Hà & Giftcode ZELDA60",
+      "3 Chế độ mới: Săn Đại Boss Thế Giới, Tháp 100 Tầng + Rương AFK & Cúp Chiến Thần 16 Đội",
+      "Kích Hệ & Duyên Phận, Phép Bổ Trợ bấm tay trong trận, Lò Rèn +15, Trang Phục 3D & Hub Dark-Fantasy mới"
     ],
     "date": "2026-12-13"
   },
   "web": {
-    "version": "1.1.0",
-    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.1.0.zip",
-    "minApk": 2,
-    "checksum": "b9b729bbe1c9e3b087ad65d405e195b0189ba6cc6a391f337b8b9cb3413a2f47",
+    "version": "1.2.0",
+    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.2.0.zip",
+    "minApk": 3,
+    "checksum": "1a62dc95c98292a3e547c302f23c71f13fedd2eb393ba6bdff10dd44a54f57e8",
     "notes": [
-      "Mở rộng lên 48 Thẻ Tướng Chibi 3D, Khu 7 Đỉnh Chiến Thần & mã quà ZELDA48",
-      "Đồ họa chiêu thức 2D Chibi RPG vẽ tay & Banner xuất chiêu 3D tràn khung",
-      "Hệ thống 29 âm thanh Foley đời thực: lửa cháy, gió lốc, rút kiếm, cắm kiếm, xoay gậy, sấm sét"
+      "Đại cập nhật 60 Tướng Chibi 3D, Khu 8 Thánh Địa Tinh Hà & Giftcode ZELDA60",
+      "3 Chế độ mới: Săn Đại Boss Thế Giới, Tháp 100 Tầng + Rương AFK & Cúp Chiến Thần 16 Đội",
+      "Kích Hệ & Duyên Phận, Phép Bổ Trợ bấm tay trong trận, Lò Rèn +15, Trang Phục 3D & Hub Dark-Fantasy mới"
     ],
     "date": "2026-12-13"
   },

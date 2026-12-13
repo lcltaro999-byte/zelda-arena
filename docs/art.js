@@ -127,6 +127,14 @@ window.ART = (() => {
       download: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="ui-svg">
         <path d="M12 3v11m0 0l-4.5-4.5M12 14l4.5-4.5" fill="none" stroke="#facc15" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M4 17.5v2a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-2" fill="none" stroke="#93c5fd" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>`,
+      hammer: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="ui-svg">
+        <path d="M14 4l6 6-3 3-6-6 3-3z" fill="#f59e0b" stroke="#fef08a" stroke-width="1.3"/>
+        <path d="M12.5 11.5L4.5 19.5a1.5 1.5 0 0 0 2.1 2.1l8-8" fill="#78350f" stroke="#d97706" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>`,
+      synergy: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="ui-svg">
+        <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#1e1b4b" stroke="#facc15" stroke-width="1.6"/>
+        <polygon points="12,6 17,12 12,18 7,12" fill="#f59e0b"/>
       </svg>`
     };
     return map[name] || map.star_exp;
@@ -295,20 +303,23 @@ window.ART = (() => {
     }
   }
 
-  function heroPortraitHTML(hero, rarity = hero.baseRarity, big = false) {
+  function heroPortraitHTML(hero, rarity = hero.baseRarity, big = false, skinId = null) {
     const rar = window.GAME_DATA.RARITIES[rarity] || window.GAME_DATA.RARITIES[0];
+    const artKey = skinId || (window.ACTIVE_SKINS && window.ACTIVE_SKINS[hero.id]) || hero.id;
     return `
       <div class="portrait-box rar-aura-${rar.code} ${big ? 'is-big' : ''}">
-        <img src="heroes/${hero.id}.webp" alt="${hero.name}" class="hero-img" loading="eager">
+        <img src="heroes/${artKey}.webp" onerror="this.src='heroes/${hero.id}.webp'" alt="${hero.name}" class="hero-img" loading="eager">
       </div>
     `;
   }
 
-  function equipSVG(eq) {
+  function equipSVG(eq, lv = 0) {
     const rar = window.GAME_DATA.RARITIES[eq.rarity] || window.GAME_DATA.RARITIES[1];
+    const glowCls = lv >= 12 ? 'eq-plus-max' : lv >= 7 ? 'eq-plus-mid' : '';
     return `
-      <div class="eq-icon-frame eq-rar-${rar.code}" title="${eq.name}">
+      <div class="eq-icon-frame eq-rar-${rar.code} ${glowCls}" title="${eq.name}${lv > 0 ? ' +' + lv : ''}" style="position:relative">
         <img src="equips/${eq.id}.webp" alt="${eq.name}" class="eq-img">
+        ${lv > 0 ? `<span class="eq-lv-tag">+${lv}</span>` : ''}
       </div>
     `;
   }
@@ -337,8 +348,12 @@ window.ART = (() => {
   }
 
   function renderCardHTML(inst, opts = {}) {
-    const hero = window.GAME_DATA.HEROES.find(h => h.id === inst.heroId) || window.GAME_DATA.HEROES[0];
+    const hero = window.GAME_DATA.HEROES.find(h => h.id === inst.heroId) ||
+                 (window.GAME_DATA.WORLD_BOSSES && window.GAME_DATA.WORLD_BOSSES.find(b => b.id === inst.heroId)) ||
+                 window.GAME_DATA.HEROES[0];
     const rar = window.GAME_DATA.RARITIES[inst.rarity] || window.GAME_DATA.RARITIES[0];
+    const activeSkin = opts.skinId || inst.skinId || (window.ACTIVE_SKINS && !inst.isEnemy && window.ACTIVE_SKINS[hero.id]) || null;
+    const artKey = activeSkin || hero.id;
 
     let starsHTML = '';
     if (opts.sideStars) {
@@ -349,23 +364,23 @@ window.ART = (() => {
     }
 
     return `
-      <div class="zcard rar-${rar.code} tier-scale-${rar.id} ${opts.leader ? 'is-leader' : ''} ${opts.selected ? 'is-selected' : ''}"
+      <div class="zcard rar-${rar.code} tier-scale-${rar.id} ${opts.leader ? 'is-leader' : ''} ${opts.selected ? 'is-selected' : ''} ${activeSkin ? 'has-skin' : ''}"
            data-uid="${inst.uid || ''}">
         <div class="zcard-stage">
           <div class="zcard-window">
-            <img src="heroes/${hero.id}.webp" alt="${hero.name}" class="zcard-bg-img">
+            <img src="heroes/${artKey}.webp" onerror="this.src='heroes/${hero.id}.webp'" alt="${hero.name}" class="zcard-bg-img">
           </div>
           <div class="zcard-frame-layer">
             ${cardFrameSVG(rar.code)}
           </div>
           <div class="zcard-popout-layer">
-            <img src="heroes_cut/${hero.id}.webp" alt="" class="zcard-pop-img" onerror="this.style.display='none'">
+            <img src="heroes_cut/${artKey}.webp" alt="" class="zcard-pop-img" onerror="this.style.display='none'">
           </div>
 
           ${opts.leader ? `<span class="leader-crown" title="Đội Trưởng">${ico('crown', 15)}</span>` : ''}
           ${inst.locked ? `<span class="card-lock">${ico('lock', 11)}</span>` : ''}
           ${starsHTML}
-          <div class="zcard-role" title="${window.GAME_DATA.CLASSES[hero.role].name}">${roleBadgeSVG(hero.role)}</div>
+          ${hero.role ? `<div class="zcard-role" title="${window.GAME_DATA.CLASSES[hero.role].name}">${roleBadgeSVG(hero.role)}</div>` : ''}
           ${opts.hideLv ? '' : `<div class="zcard-lv">LV:${inst.lv}</div>`}
         </div>
         ${opts.showName ? `<div class="zcard-name" style="color:${rar.color}">${hero.name}</div>` : ''}

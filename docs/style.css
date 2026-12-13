@@ -930,3 +930,159 @@ html, body {
 }
 .bg-upd-track { height: 4px; background: #1e293b; border-radius: 99px; overflow: hidden; }
 .bg-upd-track > i { display: block; height: 100%; background: linear-gradient(90deg, #eab308, #4ade80); transition: width 0.2s; }
+
+/* ================= v1.2 DARK-FANTASY FEATURE HUB & BỘ TÍNH NĂNG MỚI ================= */
+.synergy-strip {
+  display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+  overflow-x: auto; scrollbar-width: none;
+  background: #070a11; border: 1px solid #2b3648;
+  border-radius: 6px; padding: 4px 7px; margin-bottom: 7px;
+  cursor: pointer;
+}
+.synergy-strip::-webkit-scrollbar { display: none; }
+.syn-chip {
+  flex-shrink: 0;
+  font-size: 9.5px; font-weight: 800;
+  padding: 2px 7px; border-radius: 99px;
+  background: rgba(212, 176, 106, 0.14);
+  border: 1px solid rgba(212, 176, 106, 0.45);
+  color: #fde68a; white-space: nowrap;
+}
+.syn-chip.bond {
+  background: rgba(225, 29, 72, 0.16);
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #fecdd3;
+}
+
+/* Thanh Rương Treo Máy AFK trực tiếp ở giữa Trang Chủ */
+.afk-chest-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: linear-gradient(90deg, #1b150c 0%, #141926 55%, #1f170c 100%);
+  border: 1.5px solid #8a6d38;
+  border-radius: 9px; padding: 6px 10px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,235,180,0.12);
+}
+.afk-left { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; flex: 1; }
+.afk-ico {
+  width: 32px; height: 32px; border-radius: 7px;
+  border: 1.5px solid #d4b06a; object-fit: cover; flex-shrink: 0;
+}
+.afk-title { font-size: 11px; font-weight: 900; color: var(--gold-bright); white-space: nowrap; }
+.afk-sub { font-size: 10px; color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.afk-claim-btn {
+  background: linear-gradient(180deg, #e7c67c, #9f7932);
+  border: 1px solid #fef08a; color: #0b0b0d;
+  font-family: inherit; font-size: 10.5px; font-weight: 900;
+  padding: 5px 10px; border-radius: 6px; cursor: pointer; flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.7);
+}
+.afk-claim-btn:active { transform: scale(0.96); }
+
+/* 3 Cổng Chế Độ Chinh Phục Lớn (Boss Thế Giới · Tháp 100 Tầng · Cúp 16 Đội) */
+.hub-arena-trio {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+}
+.hub-portal-card {
+  position: relative;
+  background: linear-gradient(180deg, #1a2132 0%, #0e131e 65%, #090c13 100%);
+  border: 1.5px solid #6b5835;
+  border-radius: 10px; padding: 7px 6px 6px;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 4px 10px rgba(0,0,0,0.8);
+}
+.hub-portal-card.boss { border-color: #991b1b; background: linear-gradient(180deg, #2b1316 0%, #140b0e 75%, #0a0709 100%); }
+.hub-portal-card.tower { border-color: #6b21a8; background: linear-gradient(180deg, #211536 0%, #110c1f 75%, #090711 100%); }
+.hub-portal-card.cup { border-color: #a16207; background: linear-gradient(180deg, #291f0e 0%, #151008 75%, #0a0805 100%); }
+.hub-portal-card:active { transform: translateY(2px); }
+.hub-portal-art {
+  width: 44px; height: 44px; border-radius: 9px;
+  border: 1.5px solid rgba(212, 176, 106, 0.65);
+  object-fit: cover; margin-bottom: 4px;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.85);
+}
+.hub-portal-name { font-size: 10.5px; font-weight: 900; color: #f8fafc; letter-spacing: 0.2px; }
+.hub-portal-sub { font-size: 9px; font-weight: 700; color: #e8c87d; margin-top: 1px; }
+.hub-pill-tag {
+  position: absolute; top: -5px; right: -3px;
+  background: linear-gradient(180deg, #dc2626, #991b1b);
+  border: 1px solid #fef08a; color: #fff;
+  font-size: 8.5px; font-weight: 900; padding: 1px 5px; border-radius: 99px;
+}
+
+/* 8 Ô Chức Năng Chạm Khắc Dark-Fantasy 4x2 Cân Đối Mobile */
+.hub-plaque-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.hub-plaque-btn {
+  position: relative;
+  background: linear-gradient(180deg, #162234 0%, #0d1624 60%, #080d16 100%);
+  border: 1.5px solid #384d6b;
+  border-radius: 9px;
+  padding: 6px 3px 5px;
+  color: #f1f5f9;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 9px rgba(0,0,0,0.78);
+}
+.hub-plaque-btn:hover { border-color: #b49049; }
+.hub-plaque-btn:active { transform: translateY(2px); }
+.hub-plaque-ico {
+  width: 38px; height: 38px; border-radius: 8px;
+  border: 1.2px solid rgba(212, 176, 106, 0.55);
+  object-fit: cover; margin-bottom: 4px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.85);
+}
+.hub-plaque-lbl { font-size: 9.8px; font-weight: 900; color: #f8fafc; white-space: nowrap; }
+.hub-plaque-hint { font-size: 8.3px; font-weight: 700; color: #94a3b8; margin-top: 1px; white-space: nowrap; }
+
+/* Rèn Đồ +1 -> +15 */
+.eq-lv-tag {
+  position: absolute; right: 1px; bottom: 1px;
+  background: rgba(10, 10, 14, 0.92);
+  border: 1px solid #facc15;
+  color: #fef08a; font-size: 8.5px; font-weight: 900;
+  padding: 0px 3.5px; border-radius: 4px; line-height: 1.25;
+}
+.eq-icon-frame.eq-plus-mid { box-shadow: 0 0 8px rgba(245, 158, 11, 0.55); border-color: #f59e0b; }
+.eq-icon-frame.eq-plus-max { box-shadow: 0 0 12px rgba(239, 68, 68, 0.75); border-color: #fde047; }
+
+/* Phép Bổ Trợ Chủ Động Ngay Trong Trận Đấu */
+.spell-battle-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: linear-gradient(180deg, #271e10, #120e07);
+  border: 1.5px solid #d4b06a;
+  color: #fef3c7; font-family: inherit;
+  font-size: 10.5px; font-weight: 900;
+  padding: 4px 9px; border-radius: 7px; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.8);
+}
+.spell-battle-btn.on-cd {
+  opacity: 0.45; border-color: #475569; color: #94a3b8; cursor: not-allowed;
+}
+
+/* Đại Boss Thế Giới Khổng Lồ Giữa Nửa Trên Sân Đấu */
+.world-boss-arena-top {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 6px 10px 4px; position: relative;
+}
+.wb-giant-wrap {
+  width: 152px; position: relative;
+  filter: drop-shadow(0 8px 18px rgba(0,0,0,0.92));
+}
+.wb-hp-track {
+  width: 92%; height: 12px; background: #1a0b0e;
+  border: 1.5px solid #d4b06a; border-radius: 99px;
+  overflow: hidden; margin-top: 6px; position: relative;
+}
+.wb-hp-fill {
+  height: 100%; background: linear-gradient(90deg, #dc2626, #f97316, #fde047);
+  transition: width 0.22s ease;
+}
+.wb-hp-txt {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 8.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000;
+}

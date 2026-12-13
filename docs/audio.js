@@ -221,10 +221,12 @@ window.SFX = (() => {
   function heroSignature(heroId) {
     switch (heroId) {
       case 'phong_ba':
+      case 'song_kiem':
         play('sword_draw', { vol: 0.78, rate: 1.02 });
         play('wind_howl', { vol: 0.62, delay: 0.05, maxDur: 0.95 });
         break;
       case 'kiem_thanh':
+      case 'vu_nu_kiem':
         play('sword_slash', { vol: 0.75, rate: 1.05, delay: 0 });
         play('sword_slash2', { vol: 0.75, rate: 1.15, delay: 0.09 });
         play('sword_clash', { vol: 0.70, rate: 1.08, delay: 0.19 });
@@ -249,11 +251,13 @@ window.SFX = (() => {
       case 'anh_vu':
       case 'dao_khach':
       case 'tho_san_moi':
+      case 'bong_ma':
         play('sword_draw', { vol: 0.78, rate: 1.18 });
         play('sword_slash2', { vol: 0.76, rate: 1.15, delay: 0.08 });
         break;
       case 'nam_doc':
       case 'chuot_doc':
+      case 'boss_void_baron':
         play('poison_boil', { vol: 0.75, maxDur: 0.85 });
         break;
       case 'ung_nhan':
@@ -275,17 +279,22 @@ window.SFX = (() => {
         break;
       case 'cam_ca':
       case 'tinh_tu':
+      case 'tinh_linh_gio':
         play('harp_strum', { vol: 0.78, maxDur: 1.1 });
         break;
       case 'ho_ly':
       case 'quang_cau':
+      case 'rong_than':
         play('magic_shimmer', { vol: 0.72, maxDur: 0.9 });
+        if (heroId === 'rong_than') play('dragon_roar', { vol: 0.68, delay: 0.05, maxDur: 0.85 });
         break;
       case 'ngo_khong':
         play('weapon_spin', { vol: 0.85, maxDur: 0.85 });
         break;
       case 'quyen_vuong':
       case 'ky_si_rong':
+      case 'tho_ren_lua':
+      case 'boss_elder_dragon':
         play('dragon_roar', { vol: 0.78, maxDur: 0.9 });
         play('fire_ignite', { vol: 0.72, delay: 0.05 });
         break;
@@ -301,23 +310,29 @@ window.SFX = (() => {
         break;
       case 'trieu_van':
       case 'than_sam':
+      case 'phap_su_co_ngu':
         play('thunder_strike', { vol: 0.75, maxDur: 1.0 });
         break;
       case 'hoang_tu':
       case 'than_ca_sau':
       case 'nguoi_da':
+      case 'ho_ve_rung':
+      case 'hoang_de_cat':
         play('rock_smash', { vol: 0.78, maxDur: 0.85 });
         break;
       case 'tay_sung':
       case 'nha_tham_hiem':
+      case 'nghe_si_tu_than':
         play('gun_shot', { vol: 0.75, rate: 1.08 });
         break;
       case 'sung_hai_tac':
       case 'phao_thu':
+      case 'xa_thu_phao':
         play('cannon_blast', { vol: 0.78, maxDur: 0.9 });
         break;
       case 'nguoi_may':
       case 'cai_nguc':
+      case 'khi_khong_lo':
         play('chain_rattle', { vol: 0.85 });
         break;
       case 'nu_hoang_gai':
@@ -889,6 +904,30 @@ window.SFX = (() => {
     heroAttack,
     basicImpact,
     skillImpact,
+
+    forgeHammer(success = true) {
+      play('sword_clash', { vol: 0.82, rate: 0.96, delay: 0 });
+      play('sword_clash', { vol: 0.85, rate: 1.14, delay: 0.12 });
+      if (success) play('gong_bell', { vol: 0.75, rate: 1.22, delay: 0.22, maxDur: 0.85 });
+    },
+
+    summonerSpell(spellId) {
+      if (spellId === 'ignite') {
+        play('fire_roar', { vol: 0.92, maxDur: 1.0 });
+        play('fire_ignite', { vol: 0.85, delay: 0.04 });
+      } else if (spellId === 'heal') {
+        play('harp_strum', { vol: 0.90, maxDur: 1.2 });
+      } else if (spellId === 'barrier') {
+        play('gong_bell', { vol: 0.82, rate: 1.18, maxDur: 0.95 });
+        play('magic_shimmer', { vol: 0.78, delay: 0.04 });
+      } else if (spellId === 'clarity') {
+        play('magic_shimmer', { vol: 0.88, rate: 1.12 });
+        play('thunder_strike', { vol: 0.55, rate: 1.35, maxDur: 0.7 });
+      } else {
+        play('chain_rattle', { vol: 0.90, rate: 0.92 });
+        play('wind_howl', { vol: 0.65, rate: 0.88, maxDur: 0.85 });
+      }
+    },
 
     hit() {
       play('arrow_hit', { vol: 0.75 });

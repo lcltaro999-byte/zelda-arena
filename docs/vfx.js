@@ -177,7 +177,23 @@ window.VFX = (() => {
     linh_phep:      { c1: '#a855f7', c2: '#f3e8ff', elem: 'dark',      style: 'proj',  proj: 'vfx_magic_prism' },
 
     nam_doc:        { c1: '#4ade80', c2: '#c084fc', elem: 'poison',    style: 'proj',  proj: 'vfx_poison_shroom' },
-    chuot_doc:      { c1: '#4ade80', c2: '#d9f99d', elem: 'poison',    style: 'proj',  proj: 'vfx_poison_shroom' }
+    chuot_doc:      { c1: '#4ade80', c2: '#d9f99d', elem: 'poison',    style: 'proj',  proj: 'vfx_poison_shroom' },
+
+    // 12 Vị Tướng Mới v1.2 + 2 Đại Boss Thế Giới
+    song_kiem:          { c1: '#ef4444', c2: '#38bdf8', elem: 'wind',      style: 'melee', proj: 'vfx_demon_blade' },
+    rong_than:          { c1: '#60a5fa', c2: '#fde047', elem: 'holy',      style: 'proj',  proj: 'vfx_magic_prism' },
+    bong_ma:            { c1: '#dc2626', c2: '#f43f5e', elem: 'dark',      style: 'melee', proj: 'vfx_blood_moon' },
+    hoang_de_cat:       { c1: '#eab308', c2: '#fef08a', elem: 'earth',     style: 'proj',  proj: 'vfx_sky_sword' },
+    nghe_si_tu_than:    { c1: '#f43f5e', c2: '#fde047', elem: 'fire',      style: 'proj',  proj: 'vfx_sun_bolt' },
+    vu_nu_kiem:         { c1: '#f472b6', c2: '#fef08a', elem: 'wind',      style: 'melee', proj: 'vfx_sky_sword' },
+    phap_su_co_ngu:     { c1: '#38bdf8', c2: '#c084fc', elem: 'lightning', style: 'proj',  proj: 'vfx_magic_prism' },
+    khi_khong_lo:       { c1: '#06b6d4', c2: '#cffafe', elem: 'ice',       style: 'melee', proj: 'vfx_iron_fist' },
+    tinh_linh_gio:      { c1: '#34d399', c2: '#ecfdf5', elem: 'wind',      style: 'proj',  proj: 'vfx_wind_tornado' },
+    tho_ren_lua:        { c1: '#ea580c', c2: '#fde047', elem: 'fire',      style: 'melee', proj: 'vfx_fire_dragon' },
+    ho_ve_rung:         { c1: '#22c55e', c2: '#bbf7d0', elem: 'earth',     style: 'melee', proj: 'vfx_earth_crater' },
+    xa_thu_phao:        { c1: '#f97316', c2: '#fef08a', elem: 'fire',      style: 'proj',  proj: 'vfx_shark_rocket' },
+    boss_elder_dragon:  { c1: '#f97316', c2: '#fde047', elem: 'fire',      style: 'proj',  proj: 'vfx_fire_dragon' },
+    boss_void_baron:    { c1: '#a855f7', c2: '#4ade80', elem: 'poison',    style: 'proj',  proj: 'vfx_poison_shroom' }
   };
 
   // ================= HIỆU ỨNG PHỤ TRỢ ĐI KÈM SPRITE CHIBI (TIA LỬA, BÔNG TUYẾT, SÉT, KIẾM KHÍ CONG) =================
@@ -486,12 +502,13 @@ window.VFX = (() => {
     });
   }
 
-  // ================= 2. BANNER CUT-IN NHÂN VẬT CHIBI TÁCH NỀN 3D TRÀN VIỀN =================
+  // ================= 2. BANNER CUT-IN NHÂN VẬT CHIBI TÁCH NỀN 3D TRÀN VIỀN (TỰ NHẬN SKIN!) =================
   function showCutIn(ov, actor) {
+    const artKey = actor.artId || (window.ACTIVE_SKINS && window.ACTIVE_SKINS[actor.hero.id]) || actor.hero.id;
     const banner = document.createElement('div');
     banner.className = `skill-cutin ${actor.side}`;
     banner.innerHTML = `
-      <img src="heroes_cut/${actor.hero.id}.webp" onerror="this.src='heroes/${actor.hero.id}.webp'" class="cutin-chibi-pop" alt="">
+      <img src="heroes_cut/${artKey}.webp" onerror="this.src='heroes/${artKey}.webp'" class="cutin-chibi-pop" alt="">
       <div class="cutin-txt">
         <div class="cutin-hero">${actor.hero.name} • TUYỆT KỸ</div>
         <div class="cutin-skill">${actor.hero.skill.name.toUpperCase()}!</div>
@@ -1237,5 +1254,66 @@ window.VFX = (() => {
     });
   }
 
-  return { playBasicAttack, playSkill };
+  // ================= 4. HIỆU ỨNG PHÉP BỔ TRỢ CHỦ ĐỘNG BẤM TAY GIỮA TRẬN =================
+  async function playSummonerSpell(spellId, targetUnits) {
+    const stageEl = document.querySelector('.arena-stage');
+    if (!stageEl) return;
+    await waitSprites(SPRITE_NAMES, 220);
+
+    return new Promise((resolve) => {
+      const { ov } = ensureOverlay(stageEl);
+      const sr = stageEl.getBoundingClientRect();
+      const W = sr.width || 350, H = sr.height || 460;
+      const pts = (targetUnits || []).map(u => Object.assign({ unit: u }, getCellCenter(stageEl, u.side, u.slot)));
+      const { cvs, ctx } = makeCanvas(ov, W, H);
+      const dur = 680;
+      const t0 = performance.now();
+
+      if (spellId === 'ignite' || spellId === 'exhaust') shakeStage(stageEl, true);
+      (targetUnits || []).forEach(u => {
+        const cls = spellId === 'ignite' ? 'burning-fire' : spellId === 'exhaust' ? 'poison-cloud' : null;
+        if (cls) flashCard(u.side, u.slot, cls, 800);
+      });
+
+      function step(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        const alpha = Math.sin(p * Math.PI);
+        ctx.clearRect(0, 0, W, H);
+
+        if (spellId === 'ignite') {
+          drawScreenFlash(ctx, W, H, '249, 115, 22', alpha * 0.25);
+          pts.forEach((pt) => {
+            drawSprite(ctx, 'vfx_fire_dragon', pt.x, pt.y - 12, 165, 165, 0, alpha);
+            drawSprite(ctx, 'vfx_explosion_burst', pt.x, pt.y + 8, 125 + p * 45, 125 + p * 45, p * 2, 1 - p);
+          });
+        } else if (spellId === 'heal' || spellId === 'barrier') {
+          const col = spellId === 'heal' ? '#4ade80' : '#facc15';
+          drawScreenFlash(ctx, W, H, spellId === 'heal' ? '74, 222, 128' : '250, 204, 21', alpha * 0.22);
+          drawSprite(ctx, 'vfx_holy_wings', W / 2, H * 0.72, W * 0.88, W * 0.62, 0, alpha * 0.9);
+          pts.forEach((pt) => {
+            drawSprite(ctx, 'vfx_holy_wings', pt.x, pt.y, 108, 108, 0, alpha);
+            drawShockwave(ctx, pt.x, pt.y + 10, 18 + p * 46, 4 * (1 - p), col, 1 - p, 0.65);
+          });
+        } else if (spellId === 'clarity') {
+          drawScreenFlash(ctx, W, H, '56, 189, 248', alpha * 0.22);
+          pts.forEach((pt, idx) => {
+            drawSprite(ctx, 'vfx_magic_prism', pt.x, pt.y, 104, 104, p * 4 + idx, alpha);
+            drawLightningBolt(ctx, pt.x, pt.y - 75, pt.x, pt.y + 15, 14, '#38bdf8', 3.5, alpha);
+          });
+        } else {
+          drawScreenFlash(ctx, W, H, '192, 132, 252', alpha * 0.22);
+          pts.forEach((pt, idx) => {
+            drawSprite(ctx, 'vfx_chrono_clock', pt.x, pt.y, 106, 106, -p * 3 + idx, alpha);
+            drawShockwave(ctx, pt.x, pt.y, 58 * (1 - p * 0.35), 4, '#c084fc', alpha, 0.85);
+          });
+        }
+
+        if (p < 1) requestAnimationFrame(step);
+        else { cvs.remove(); resolve(); }
+      }
+      requestAnimationFrame(step);
+    });
+  }
+
+  return { playBasicAttack, playSkill, playSummonerSpell };
 })();
