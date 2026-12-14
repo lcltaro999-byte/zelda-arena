@@ -151,158 +151,6 @@ window.ART = (() => {
     return `<svg viewBox="0 0 24 24" class="role-svg">${map[role] || map.warrior}</svg>`;
   }
 
-  // 6 KHUNG THẺ TO BẢN HƠN + CHẠM KHẮC ĐƯỜNG NÉT HOA VĂN CỔ ĐIỂN CHI TIẾT (Tông kim loại đúc trầm, không loang sáng neon!)
-  function cardFrameSVG(rarCode) {
-    const id = rarCode + '_' + (++svgSeq);
-    // Hoa văn uốn lượn đối xứng dọc hai cột bên (Scrollwork Filigree)
-    const sideFiligree = (strokeCol, op = '0.68') => `
-      <g fill="none" stroke="${strokeCol}" stroke-width="1.15" stroke-linecap="round" opacity="${op}">
-        <path d="M1.5,24 C4.5,28 4.5,34 1.5,38 C-1.5,42 -1.5,48 1.5,52 C4.5,56 4.5,62 1.5,66 C-1.5,70 -1.5,76 1.5,80"/>
-        <path d="M98.5,24 C95.5,28 95.5,34 98.5,38 C101.5,42 101.5,48 98.5,52 C95.5,56 95.5,62 98.5,66 C101.5,70 101.5,76 98.5,80"/>
-        <path d="M22,2.2 C28,4.8 36,4.8 42,2.2 M58,2.2 C64,4.8 72,4.8 78,2.2"/>
-        <path d="M22,103.8 C28,101.2 36,101.2 42,103.8 M58,103.8 C64,101.2 72,101.2 78,103.8"/>
-      </g>`;
-
-    switch (rarCode) {
-      // BẬC 0: KHUNG THIẾT GIÁP CHẠM VÂN XÍCH
-      case 'white':
-        return `<svg viewBox="-16 -16 132 138" class="frame-svg tier-0" preserveAspectRatio="none">
-          <defs><linearGradient id="g_${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#94a3b8"/><stop offset="50%" stop-color="#475569"/><stop offset="100%" stop-color="#1e293b"/></linearGradient></defs>
-          <rect x="1.5" y="2.5" width="97" height="101" rx="5" fill="none" stroke="#06080d" stroke-width="8.5"/>
-          <rect x="1.5" y="2.5" width="97" height="101" rx="5" fill="none" stroke="url(#g_${id})" stroke-width="5.6"/>
-          <rect x="4.8" y="5.8" width="90.4" height="94.4" rx="3.5" fill="none" stroke="#cbd5e1" stroke-width="0.8" opacity="0.45"/>
-          ${sideFiligree('#cbd5e1', '0.45')}
-          <polygon points="1.5,2.5 11,2.5 2.5,11" fill="#94a3b8" stroke="#06080d" stroke-width="1"/>
-          <polygon points="98.5,2.5 89,2.5 97.5,11" fill="#94a3b8" stroke="#06080d" stroke-width="1"/>
-          <polygon points="1.5,103.5 11,103.5 2.5,95" fill="#64748b" stroke="#06080d" stroke-width="1"/>
-          <polygon points="98.5,103.5 89,103.5 97.5,95" fill="#64748b" stroke="#06080d" stroke-width="1"/>
-        </svg>`;
-
-      // BẬC 1: KHUNG ĐẰNG VĂN LỤC BẢO (Hoa văn dây leo đồng-ngọc bích)
-      case 'green':
-        return `<svg viewBox="-16 -16 132 138" class="frame-svg tier-1" preserveAspectRatio="none">
-          <defs><linearGradient id="g_${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22c55e"/><stop offset="50%" stop-color="#15803d"/><stop offset="100%" stop-color="#052e16"/></linearGradient></defs>
-          <rect x="1" y="2" width="98" height="102" rx="6" fill="none" stroke="#06080d" stroke-width="9.8"/>
-          <rect x="1" y="2" width="98" height="102" rx="6" fill="none" stroke="url(#g_${id})" stroke-width="6.8"/>
-          <rect x="4.8" y="5.8" width="90.4" height="94.4" rx="3.5" fill="none" stroke="#86efac" stroke-width="0.9" opacity="0.5"/>
-          ${sideFiligree('#bbf7d0', '0.6')}
-          <path d="M-3,-2 L18,1 L12,7 L6,13 L1,19 Z" fill="#16a34a" stroke="#06080d" stroke-width="1.3"/>
-          <path d="M103,-2 L82,1 L88,7 L94,13 L99,19 Z" fill="#16a34a" stroke="#06080d" stroke-width="1.3"/>
-          <path d="M-3,108 L18,105 L12,99 L1,87 Z" fill="#14532d" stroke="#06080d" stroke-width="1.3"/>
-          <path d="M103,108 L82,105 L88,99 L99,87 Z" fill="#14532d" stroke="#06080d" stroke-width="1.3"/>
-          <polygon points="50,-3 55,2 50,7 45,2" fill="#22c55e" stroke="#06080d" stroke-width="1.1"/>
-          <polygon points="50,109 55,104 50,99 45,104" fill="#15803d" stroke="#06080d" stroke-width="1.1"/>
-        </svg>`;
-
-      // BẬC 2: KHUNG BĂNG VĂN HIỆP SĨ LAM 4★ (Hoa văn bạc chạm khắc trên nền thép lam dày + ngọc bích 4 cạnh)
-      case 'blue':
-        return `<svg viewBox="-16 -16 132 138" class="frame-svg tier-2" preserveAspectRatio="none">
-          <defs><linearGradient id="g_${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b82f6"/><stop offset="48%" stop-color="#1d4ed8"/><stop offset="100%" stop-color="#172554"/></linearGradient></defs>
-          <rect x="0" y="1" width="100" height="104" rx="6" fill="none" stroke="#06080d" stroke-width="11"/>
-          <rect x="0" y="1" width="100" height="104" rx="6" fill="none" stroke="url(#g_${id})" stroke-width="7.8"/>
-          <rect x="4.5" y="5.5" width="91" height="95" rx="3.5" fill="none" stroke="#93c5fd" stroke-width="1.1" opacity="0.62"/>
-          ${sideFiligree('#bae6fd', '0.72')}
-          <!-- Giáp góc chạm hoa văn bạc -->
-          <path d="M-6,-4 L21,0 L14,7 L6,14 L0,23 L-4,9 Z" fill="#1e40af" stroke="#06080d" stroke-width="1.4"/>
-          <path d="M-3,-1 L14,2 L6,10" fill="none" stroke="#93c5fd" stroke-width="1.1"/>
-          <path d="M106,-4 L79,0 L86,7 L94,14 L100,23 L104,9 Z" fill="#1e40af" stroke="#06080d" stroke-width="1.4"/>
-          <path d="M103,-1 L86,2 L94,10" fill="none" stroke="#93c5fd" stroke-width="1.1"/>
-          <path d="M-6,110 L21,106 L13,98 L0,84 L-4,96 Z" fill="#172554" stroke="#06080d" stroke-width="1.4"/>
-          <path d="M106,110 L79,106 L87,98 L100,84 L104,96 Z" fill="#172554" stroke="#06080d" stroke-width="1.4"/>
-          <!-- Ngọc khảm giữa 4 cạnh -->
-          <polygon points="50,-5 57,1.5 50,8 43,1.5" fill="#38bdf8" stroke="#06080d" stroke-width="1.3"/>
-          <polygon points="50,111 56,105 50,99 44,105" fill="#2563eb" stroke="#06080d" stroke-width="1.3"/>
-          <polygon points="-5,53 0,48 4,53 0,58" fill="#60a5fa" stroke="#06080d" stroke-width="1.1"/>
-          <polygon points="105,53 100,48 96,53 100,58" fill="#60a5fa" stroke="#06080d" stroke-width="1.1"/>
-        </svg>`;
-
-      // BẬC 3: KHUNG MA VĂN HẮC ÁM TÍM 5★ (Hoa văn Gothic Baroque cuốn xoáy + vòm cánh dơi khắc gân bạc-vàng)
-      case 'purple':
-        return `<svg viewBox="-16 -16 132 138" class="frame-svg tier-3" preserveAspectRatio="none">
-          <defs><linearGradient id="g_${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a855f7"/><stop offset="48%" stop-color="#6b21a8"/><stop offset="100%" stop-color="#2e1065"/></linearGradient></defs>
-          <rect x="-1" y="0" width="102" height="106" rx="7" fill="none" stroke="#06080d" stroke-width="12.2"/>
-          <rect x="-1" y="0" width="102" height="106" rx="7" fill="none" stroke="url(#g_${id})" stroke-width="8.8"/>
-          <rect x="4" y="5" width="92" height="96" rx="3.5" fill="none" stroke="#d8b4fe" stroke-width="1.2" opacity="0.65"/>
-          ${sideFiligree('#e9d5ff', '0.78')}
-          <!-- Vòm cánh Gothic có gân hoa văn bên trong -->
-          <path d="M-9,-7 C5,-8 16,-3 27,2 L16,9 L5,18 L0,30 C-4,17 -7,5 -9,-7 Z" fill="#6b21a8" stroke="#06080d" stroke-width="1.5"/>
-          <path d="M-5,-3 C4,-3 12,0 20,3 M-3,4 L10,9" fill="none" stroke="#d8b4fe" stroke-width="1.1"/>
-          <path d="M109,-7 C95,-8 84,-3 73,2 L84,9 L95,18 L100,30 C104,17 107,5 109,-7 Z" fill="#6b21a8" stroke="#06080d" stroke-width="1.5"/>
-          <path d="M105,-3 C96,-3 88,0 80,3 M103,4 L90,9" fill="none" stroke="#d8b4fe" stroke-width="1.1"/>
-          <path d="M-8,113 L24,107 L13,98 L0,83 L-6,98 Z" fill="#4c1d95" stroke="#06080d" stroke-width="1.5"/>
-          <path d="M108,113 L76,107 L87,98 L100,83 L106,98 Z" fill="#4c1d95" stroke="#06080d" stroke-width="1.5"/>
-          <!-- Hoa văn bệ đỡ cổ điển trên & dưới -->
-          <path d="M33,-2 L42,-9 L50,-4 L58,-9 L67,-2 L59,5 L41,5 Z" fill="#581c87" stroke="#06080d" stroke-width="1.4"/>
-          <polygon points="50,-7 55,0 50,5 45,0" fill="#c084fc"/>
-          <polygon points="-7,53 -1,46 5,53 -1,60" fill="#9333ea" stroke="#06080d" stroke-width="1.2"/>
-          <polygon points="107,53 101,46 95,53 101,60" fill="#9333ea" stroke="#06080d" stroke-width="1.2"/>
-        </svg>`;
-
-      // BẬC 4: KHUNG PHƯỢNG VĂN HOÀNG KIM CAM 6★ (Chạm khắc lông vũ đồng cổ, cánh phượng 3 tầng & bệ hoa văn hoàng gia!)
-      case 'orange':
-        return `<svg viewBox="-16 -16 132 138" class="frame-svg tier-4" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="g_${id}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#e8c87d"/><stop offset="45%" stop-color="#b45309"/><stop offset="100%" stop-color="#451a03"/>
-            </linearGradient>
-          </defs>
-          <rect x="-2.5" y="-1.5" width="105" height="109" rx="7" fill="none" stroke="#06080d" stroke-width="13.4"/>
-          <rect x="-2.5" y="-1.5" width="105" height="109" rx="7" fill="none" stroke="url(#g_${id})" stroke-width="9.8"/>
-          <rect x="3.5" y="4.5" width="93" height="97" rx="3.5" fill="none" stroke="#f7d788" stroke-width="1.3" opacity="0.75"/>
-          ${sideFiligree('#fde68a', '0.85')}
-          <!-- Cánh Phượng Hoàng 3 tầng khắc gân lông vũ -->
-          <path d="M-14,10 L1,-3 L28,-2 L16,8 L4,21 L-2,54 L-11,42 L-8,28 L-14,22 Z" fill="url(#g_${id})" stroke="#06080d" stroke-width="1.5"/>
-          <path d="M-9,14 L4,3 L19,2 M-8,26 L1,16 M-7,38 L-1,28" fill="none" stroke="#fef08a" stroke-width="1.15"/>
-          <path d="M114,10 L99,-3 L72,-2 L84,8 L96,21 L102,54 L111,42 L108,28 L114,22 Z" fill="url(#g_${id})" stroke="#06080d" stroke-width="1.5"/>
-          <path d="M109,14 L96,3 L81,2 M108,26 L99,16 M107,38 L101,28" fill="none" stroke="#fef08a" stroke-width="1.15"/>
-          <!-- Giáp góc dưới & Bệ cuốn thư Hoàng Gia -->
-          <path d="M-12,94 L2,109 L27,110 L14,99 L2,85 L-6,74 Z" fill="#92400e" stroke="#06080d" stroke-width="1.5"/>
-          <path d="M112,94 L98,109 L73,110 L86,99 L98,85 L106,74 Z" fill="#92400e" stroke="#06080d" stroke-width="1.5"/>
-          <path d="M28,108 C38,115 62,115 72,108 L64,102 L36,102 Z" fill="url(#g_${id})" stroke="#06080d" stroke-width="1.4"/>
-          <path d="M30,-3 L40,-13 L50,-5 L60,-13 L70,-3 L60,6 L40,6 Z" fill="url(#g_${id})" stroke="#06080d" stroke-width="1.5"/>
-          <circle cx="50" cy="-2" r="3.8" fill="#b91c1c" stroke="#fef08a" stroke-width="1"/>
-        </svg>`;
-
-      // BẬC 5: KHUNG LONG VĂN THẦN THOẠI ĐỎ 7★ (Đồ sộ nhất: Chạm vảy rồng + vân mây vàng dọc 2 cột + Sừng Rồng & Vuốt Rồng 4 góc!)
-      case 'red':
-      default:
-        return `<svg viewBox="-16 -16 132 138" class="frame-svg tier-5" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="g_${id}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#b91c1c"/><stop offset="45%" stop-color="#7f1d1d"/><stop offset="85%" stop-color="#450a0a"/><stop offset="100%" stop-color="#92400e"/>
-            </linearGradient>
-            <linearGradient id="gold_${id}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#d4b06a"/><stop offset="100%" stop-color="#78350f"/>
-            </linearGradient>
-          </defs>
-          <rect x="-3.5" y="-2.5" width="107" height="111" rx="8" fill="none" stroke="#06080d" stroke-width="14.8"/>
-          <rect x="-3.5" y="-2.5" width="107" height="111" rx="8" fill="none" stroke="url(#g_${id})" stroke-width="11"/>
-          <rect x="3" y="4" width="94" height="98" rx="3.5" fill="none" stroke="url(#gold_${id})" stroke-width="1.8"/>
-          <!-- Hoa văn Vảy Rồng & Vân Mây Vàng Kim chạm suốt 4 cạnh -->
-          ${sideFiligree('#f7d788', '0.92')}
-          <g fill="none" stroke="#d4b06a" stroke-width="1" opacity="0.8">
-            <path d="M-5,26 Q-1,22 2,26 Q-1,30 -5,34 Q-1,38 2,42 Q-1,46 -5,50 Q-1,54 2,58 Q-1,62 -5,66 Q-1,70 2,74"/>
-            <path d="M105,26 Q101,22 98,26 Q101,30 105,34 Q101,38 98,42 Q101,46 105,50 Q101,54 98,58 Q101,62 105,66 Q101,70 98,74"/>
-          </g>
-          <!-- Sừng & Giáp Đầu Hỏa Long khổng lồ vươn cao 2 vai trên -->
-          <path d="M-15,-11 C-3,-14 13,-8 30,-1 L17,9 L4,23 L-3,56 C-10,40 -13,15 -15,-11 Z" fill="url(#g_${id})" stroke="#06080d" stroke-width="1.6"/>
-          <path d="M-12,-7 C-1,-9 12,-4 24,0 M-10,5 C-4,6 4,11 9,16 M-9,20 L0,28" fill="none" stroke="url(#gold_${id})" stroke-width="1.4"/>
-          <path d="M115,-11 C103,-14 87,-8 70,-1 L83,9 L96,23 L103,56 C110,40 113,15 115,-11 Z" fill="url(#g_${id})" stroke="#06080d" stroke-width="1.6"/>
-          <path d="M112,-7 C101,-9 88,-4 76,0 M110,5 C104,6 96,11 91,16 M109,20 L100,28" fill="none" stroke="url(#gold_${id})" stroke-width="1.4"/>
-          <!-- Vuốt Rồng Vàng & Vây Đuôi Lửa quấn 2 góc dưới -->
-          <path d="M-14,84 C-10,101 2,113 28,114 L17,101 L4,88 L-3,66 Z" fill="url(#g_${id})" stroke="#06080d" stroke-width="1.6"/>
-          <path d="M-10,88 C-4,99 6,107 21,109 M-6,79 L4,91" fill="none" stroke="url(#gold_${id})" stroke-width="1.3"/>
-          <path d="M114,84 C110,101 98,113 72,114 L83,101 L96,88 L103,66 Z" fill="url(#g_${id})" stroke="#06080d" stroke-width="1.6"/>
-          <path d="M110,88 C104,99 94,107 79,109 M106,79 L96,91" fill="none" stroke="url(#gold_${id})" stroke-width="1.3"/>
-          <!-- Bệ Long Ấn Đỉnh & Đáy -->
-          <path d="M27,-2 L37,-14 L50,-5 L63,-14 L73,-2 L62,7 L38,7 Z" fill="#7f1d1d" stroke="#06080d" stroke-width="1.6"/>
-          <path d="M30,-2 L38,-11 L50,-3 L62,-11 L70,-2" fill="none" stroke="url(#gold_${id})" stroke-width="1.5"/>
-          <polygon points="50,-10 55,-1 50,5 45,-1" fill="url(#gold_${id})" stroke="#06080d" stroke-width="0.9"/>
-          <path d="M26,109 C38,117 62,117 74,109 L64,101 L36,101 Z" fill="#7f1d1d" stroke="url(#gold_${id})" stroke-width="1.4"/>
-        </svg>`;
-    }
-  }
-
   function heroPortraitHTML(hero, rarity = hero.baseRarity, big = false, skinId = null) {
     const rar = window.GAME_DATA.RARITIES[rarity] || window.GAME_DATA.RARITIES[0];
     const artKey = skinId || (window.ACTIVE_SKINS && window.ACTIVE_SKINS[hero.id]) || hero.id;
@@ -347,6 +195,22 @@ window.ART = (() => {
     </svg>`;
   }
 
+  // Khung thẻ vẽ bằng Gemini (www/frames). Ô trống của mỗi khung tính theo % ảnh khung (tools/key-frames.mjs đo).
+  const FRAME_HOLES = {
+    white:  { l: 13.67, t: 14.29, w: 73.03, h: 75.14 },
+    green:  { l: 14.55, t: 14.99, w: 70.15, h: 73.49 },
+    blue:   { l: 13.28, t: 15.99, w: 73.44, h: 74.13 },
+    purple: { l: 13.28, t: 17.29, w: 73.44, h: 72.86 },
+    orange: { l: 12.25, t: 17.63, w: 75.50, h: 73.41 },
+    red:    { l: 13.71, t: 19.44, w: 72.59, h: 69.72 }
+  };
+  // Đặt ảnh khung sao cho ô trống trùng khít vùng tranh tướng (.zcard-stage)
+  function frameStyle(code) {
+    const f = FRAME_HOLES[code] || FRAME_HOLES.white;
+    const pct = (n) => n.toFixed(2) + '%';
+    return `left:${pct(-f.l / f.w * 100)};top:${pct(-f.t / f.h * 100)};width:${pct(10000 / f.w)};height:${pct(10000 / f.h)}`;
+  }
+
   function renderCardHTML(inst, opts = {}) {
     const hero = window.GAME_DATA.HEROES.find(h => h.id === inst.heroId) ||
                  (window.GAME_DATA.WORLD_BOSSES && window.GAME_DATA.WORLD_BOSSES.find(b => b.id === inst.heroId)) ||
@@ -355,13 +219,8 @@ window.ART = (() => {
     const activeSkin = opts.skinId || inst.skinId || (window.ACTIVE_SKINS && !inst.isEnemy && window.ACTIVE_SKINS[hero.id]) || null;
     const artKey = activeSkin || hero.id;
 
-    let starsHTML = '';
-    if (opts.sideStars) {
-      starsHTML = `<div class="zcard-side-stars ${opts.sideStars}">${starRowHTML(rar.stars, 17)}</div>`;
-    } else {
-      const starSz = opts.leader ? 13 : 11;
-      starsHTML = `<div class="zcard-stars">${starRowHTML(rar.stars, starSz)}</div>`;
-    }
+    const sideStars = opts.sideStars ? `<div class="zcard-side-stars ${opts.sideStars}">${starRowHTML(rar.stars, 17)}</div>` : '';
+    const bottomStars = opts.sideStars ? '' : `<div class="zcard-stars">${starRowHTML(rar.stars, 14)}</div>`;
 
     return `
       <div class="zcard rar-${rar.code} tier-scale-${rar.id} ${opts.leader ? 'is-leader' : ''} ${opts.selected ? 'is-selected' : ''} ${activeSkin ? 'has-skin' : ''}"
@@ -370,19 +229,18 @@ window.ART = (() => {
           <div class="zcard-window">
             <img src="heroes/${artKey}.webp" onerror="this.src='heroes/${hero.id}.webp'" alt="${hero.name}" class="zcard-bg-img">
           </div>
-          <div class="zcard-frame-layer">
-            ${cardFrameSVG(rar.code)}
-          </div>
+          <img src="frames/frame_${rar.code}.webp" alt="" class="zcard-frame-img" style="${frameStyle(rar.code)}">
           <div class="zcard-popout-layer">
             <img src="heroes_cut/${artKey}.webp" alt="" class="zcard-pop-img" onerror="this.style.display='none'">
           </div>
 
           ${opts.leader ? `<span class="leader-crown" title="Đội Trưởng">${ico('crown', 15)}</span>` : ''}
           ${inst.locked ? `<span class="card-lock">${ico('lock', 11)}</span>` : ''}
-          ${starsHTML}
+          ${sideStars}
           ${hero.role ? `<div class="zcard-role" title="${window.GAME_DATA.CLASSES[hero.role].name}">${roleBadgeSVG(hero.role)}</div>` : ''}
           ${opts.hideLv ? '' : `<div class="zcard-lv">LV:${inst.lv}</div>`}
         </div>
+        ${bottomStars}
         ${opts.showName ? `<div class="zcard-name" style="color:${rar.color}">${hero.name}</div>` : ''}
       </div>`;
   }

@@ -28,9 +28,13 @@ html, body {
   height: min(100dvh, 780px);
   display: flex;
   flex-direction: column;
+  /* Nền graphite tông ZELDA PHONE: quầng ấm phía trên + lưới vàng rất mờ + viền tối */
   background:
-    radial-gradient(circle at 50% 50%, rgba(24, 38, 60, 0.22), transparent 70%),
-    linear-gradient(180deg, #0d1118 0%, #090b10 55%, #0a0d13 100%);
+    radial-gradient(ellipse 90% 45% at 50% 22%, rgba(212, 176, 106, 0.10), transparent 70%),
+    radial-gradient(ellipse 120% 80% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.55) 100%),
+    linear-gradient(rgba(212, 176, 106, 0.035) 1px, transparent 1px) 0 0 / 26px 26px,
+    linear-gradient(90deg, rgba(212, 176, 106, 0.035) 1px, transparent 1px) 0 0 / 26px 26px,
+    radial-gradient(circle at 50% 40%, #1a1a1f 0%, #111114 50%, #0b0b0d 100%);
   border: 1.5px solid #2b3445;
   border-radius: 12px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.96);
@@ -162,23 +166,25 @@ html, body {
   gap: 10px; min-height: 100%;
 }
 
-/* KHUNG ĐỘI HÌNH THÉP LAM TRẦM (KHÔNG PHÁT SÁNG NEON!) */
+/* KHUNG ĐỘI HÌNH GRAPHITE VIỀN VÀNG (đồng bộ tông ZELDA PHONE) */
 .squad-panel {
-  background: linear-gradient(180deg, #142236 0%, #0c1422 100%);
-  border: 2px solid #2c4668;
-  outline: 1px solid #070a10;
-  border-radius: 9px;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 30%, rgba(212,176,106,0.08), transparent 70%),
+    linear-gradient(180deg, #19181c 0%, #101013 100%);
+  border: 1.5px solid #5c4a2a;
+  outline: 1px solid #070708;
+  border-radius: 10px;
   padding: 9px 9px 10px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 6px 16px rgba(0,0,0,0.8);
+  box-shadow: inset 0 1px 0 rgba(255,236,190,0.10), 0 6px 16px rgba(0,0,0,0.8);
 }
 .squad-head {
   display: flex; align-items: center; justify-content: space-between;
   margin-bottom: 11px;
 }
 .squad-tab-lbl {
-  background: linear-gradient(180deg, #1b3554, #0f1f33);
-  border: 1.5px solid #456890;
-  color: #e2e8f0; font-weight: 900; font-size: 12px;
+  background: linear-gradient(180deg, #2a2418, #15120c);
+  border: 1.5px solid #8a7040;
+  color: var(--gold-bright); font-weight: 900; font-size: 12px;
   padding: 4px 12px; border-radius: 5px; letter-spacing: 0.6px;
 }
 .squad-actions { display: flex; gap: 5px; }
@@ -189,34 +195,55 @@ html, body {
   cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
 }
 
+/* 5 ô bằng nhau, thẳng hàng; ô đội trưởng có nền vàng nhạt + nhãn vương miện */
 .squad-slots {
   display: grid;
-  grid-template-columns: 1.24fr repeat(4, 1fr);
-  gap: 8px;
-  align-items: end;
-  padding: 7px 2px 2px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  align-items: stretch;
   margin-bottom: 9px;
 }
+.squad-slot {
+  position: relative; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 0 1px 4px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.025);
+  border: 1px solid rgba(255,255,255,0.05);
+}
+.squad-slot.lead {
+  background: radial-gradient(ellipse at 50% 35%, rgba(212,176,106,0.22), rgba(212,176,106,0.04) 75%);
+  border-color: rgba(212,176,106,0.55);
+  box-shadow: 0 0 10px rgba(212,176,106,0.18);
+}
+.squad-slot .zcard-stars { min-height: 11px; }
+.slot-cap {
+  margin-top: 2px;
+  font-size: 9px; font-weight: 800; color: #8b8a86; letter-spacing: 0.2px;
+  display: flex; align-items: center; gap: 2px; white-space: nowrap;
+}
+.squad-slot.lead .slot-cap { color: var(--gold-bright); }
 .empty-slot {
-  aspect-ratio: 1 / 1.1;
-  background: #080c14;
-  border: 1.5px dashed #334e6f;
+  width: 70%; margin: 27% 0 15%;
+  aspect-ratio: 0.74;
+  background: #0a0a0c;
+  border: 1.5px dashed #5c4a2a;
   border-radius: 6px;
   display: grid; place-items: center;
-  color: #4ade80; font-size: 22px; font-weight: 900;
+  color: var(--gold-bright); font-size: 22px; font-weight: 900;
   cursor: pointer;
 }
 .leader-aura-line {
   font-size: 11px; color: #e2c785;
-  background: #080c13;
-  border: 1px solid #283345;
+  background: #0b0b0d;
+  border: 1px solid #2e2a22;
   border-radius: 5px; padding: 4px 8px; margin-bottom: 8px;
   display: flex; align-items: center; gap: 6px;
 }
 .squad-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .metric-box {
-  background: #070a10;
-  border: 1.5px solid #242f40;
+  background: #0a0a0c;
+  border: 1.5px solid #2e2a22;
   box-shadow: inset 0 2px 4px rgba(0,0,0,0.8);
   border-radius: 5px; padding: 4px 7px;
   display: flex; align-items: center; justify-content: space-between;
@@ -293,7 +320,8 @@ html, body {
   font-size: 11px; color: #94a3b8;
 }
 
-/* ================= THẺ BÀI 3 LỚP TRÀN VIỀN & 6 BẬC KHUNG ĐÚC SẮC NÉT (KHÔNG LOANG SÁNG!) ================= */
+/* ================= THẺ BÀI: TRANH TƯỚNG + KHUNG VẼ GEMINI 6 BẬC + TƯỚNG NHÔ RA KHỎI KHUNG ================= */
+/* .zcard-stage = đúng ô trống của khung (tỉ lệ 0.74). Khung tràn ra ngoài ô nên .zcard chừa lề sẵn → thẻ không đè lên nhau. */
 .zcard {
   width: 100%;
   display: flex; flex-direction: column; align-items: center;
@@ -302,64 +330,56 @@ html, body {
 }
 .zcard-stage {
   position: relative;
-  width: 100%;
-  aspect-ratio: 1 / 1.06;
+  width: 70%;
+  margin: 27% 0 15%;
+  aspect-ratio: 0.74;
   overflow: visible;
   transition: transform 0.15s ease;
 }
 .zcard:active .zcard-stage { transform: scale(0.95); }
-.zcard.is-selected .zcard-stage { outline: 2px solid var(--gold-bright); outline-offset: 2px; border-radius: 6px; }
+.zcard.is-selected .zcard-stage { outline: 2px solid var(--gold-bright); outline-offset: 22%; border-radius: 8px; }
 
-.zcard-window { position: absolute; inset: 0; overflow: visible; pointer-events: none; z-index: 2; }
-.zcard-bg-img {
-  position: absolute;
-  left: -10%; top: -13%;
-  width: 120%; height: 115%;
-  object-fit: cover;
-  clip-path: inset(15% 11.5% 3.5% 11.5% round 5px);
+.zcard-window {
+  position: absolute; inset: -1.5%; overflow: hidden; pointer-events: none; z-index: 2;
+  border-radius: 4px; background: #0b0b0d;
 }
+.zcard-bg-img, .zcard-pop-img {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  width: auto; aspect-ratio: 1; max-width: none;
+}
+.zcard-bg-img { top: 0; height: 100%; }
+/* Lớp tướng nhô: rộng bằng ô tranh, kéo cao lên trên 40% để đầu/vũ khí đè lên mép trên của khung */
 .zcard-popout-layer {
-  position: absolute; inset: 0;
-  overflow: visible; pointer-events: none; z-index: 6;
+  position: absolute; left: 0; right: 0; top: -40%; bottom: 5%;
+  overflow: hidden; pointer-events: none; z-index: 6;
 }
 .zcard-pop-img {
-  position: absolute;
-  left: -10%; top: -13%;
-  width: 120%; height: 115%;
-  object-fit: cover;
-  clip-path: inset(0% 0% 4.5% 0%);
+  top: calc(38.5% / 1.35); height: calc(103% / 1.35);
   filter: drop-shadow(0 2px 4px rgba(0,0,0,0.85));
 }
 
-/* Khung viền to bản hơn rõ rệt theo từng bậc phẩm chất, chỉ đổ bóng đen sắc nét, KHÔNG sáng neon! */
-.zcard-frame-layer {
-  position: absolute; pointer-events: none; z-index: 4;
-  filter: drop-shadow(0 3px 5px rgba(0,0,0,0.92));
+.zcard-frame-img {
+  position: absolute; pointer-events: none; z-index: 4; max-width: none;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,0.85));
 }
-.frame-svg { width: 100%; height: 100%; display: block; overflow: visible; }
-
-.zcard.tier-scale-0 .zcard-frame-layer { inset: -6% -6% -5% -6%; }
-.zcard.tier-scale-1 .zcard-frame-layer { inset: -8% -8% -7% -8%; }
-.zcard.tier-scale-2 .zcard-frame-layer { inset: -10% -10% -8% -10%; }
-.zcard.tier-scale-3 .zcard-frame-layer { inset: -12% -13% -9% -13%; }
-.zcard.tier-scale-4 .zcard-frame-layer { inset: -15% -16% -11% -16%; }
-.zcard.tier-scale-5 .zcard-frame-layer { inset: -17% -18% -12% -18%; }
 
 .star-3d-svg { display: inline-block; vertical-align: middle; flex-shrink: 0; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)); }
 .zcard-stars {
-  position: absolute; top: -3px; left: -6px; right: -6px; z-index: 8;
+  width: 100%; margin-top: -9%;
+  position: relative; z-index: 8;
   display: flex; align-items: center; justify-content: center;
-  gap: 0px; pointer-events: none;
+  pointer-events: none;
 }
-.zcard-stars .star-3d-svg + .star-3d-svg { margin-left: -2.5px; }
+.zcard-stars .star-3d-svg { width: 13%; max-width: 15px; height: auto; }
+.zcard-stars .star-3d-svg + .star-3d-svg { margin-left: -1.5%; }
 
 .zcard-side-stars {
   position: absolute; top: 4%; bottom: 6%; z-index: 9;
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1px;
   pointer-events: none;
 }
-.zcard-side-stars.left  { left: -26px; }
-.zcard-side-stars.right { right: -26px; }
+.zcard-side-stars.left  { left: calc(-21% - 19px); }
+.zcard-side-stars.right { right: calc(-21% - 19px); }
 
 .leader-crown {
   position: absolute; top: -7px; right: -4px; z-index: 9;
@@ -383,8 +403,10 @@ html, body {
   padding: 1px 4px; border-radius: 3px;
 }
 .zcard-name {
-  margin-top: 6px; font-size: 9.5px; font-weight: 800;
-  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;
+  margin-top: 3px; font-size: 10.5px; font-weight: 800; line-height: 1.2;
+  text-align: center; width: 100%;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  text-shadow: 0 1px 2px #000;
 }
 
 /* ================= KHUNG TRANG BỊ MOBA VẼ CHI TIẾT CAO ================= */
@@ -513,31 +535,31 @@ html, body {
   border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 800; cursor: pointer;
 }
 
+/* Sân đấu: tranh đấu trường đá (Gemini vẽ) + lớp màu nhẹ theo từng chế độ */
 .arena-stage {
   flex: 1; display: flex; flex-direction: column; justify-content: space-between;
   border-radius: 10px; padding: 12px 8px 10px;
-  border: 1.5px solid #2e4766;
+  border: 1.5px solid #5c4a2a;
   position: relative; overflow: hidden; perspective: 700px;
+  --arena-tint: radial-gradient(ellipse 75% 60% at 50% 50%, rgba(0,0,0,0.05), rgba(0,0,0,0.45) 100%);
+  background: var(--arena-tint), #0b0b0d url('ui/battle_bg.webp') center / cover no-repeat;
 }
-.arena-stage.water-theme {
-  background: radial-gradient(circle at 50% 50%, rgba(14, 116, 144, 0.42), rgba(8, 36, 56, 0.96));
-}
-.arena-stage.dark-theme {
-  background: radial-gradient(circle at 50% 50%, rgba(20, 83, 45, 0.3), rgba(8, 12, 10, 0.97));
-}
-.arena-stage.zelda-theme {
-  background: radial-gradient(circle at 50% 50%, rgba(161, 122, 55, 0.22), rgba(10, 10, 12, 0.97));
-  border-color: #7c6234;
-}
+.arena-stage.water-theme { --arena-tint: radial-gradient(ellipse 75% 60% at 50% 50%, rgba(14,116,144,0.18), rgba(4,24,40,0.55) 100%); }
+.arena-stage.dark-theme  { --arena-tint: radial-gradient(ellipse 75% 60% at 50% 50%, rgba(0,0,0,0.05), rgba(6,14,8,0.5) 100%); }
+.arena-stage.zelda-theme { border-color: #7c6234; }
 
 .board-grid6 {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
   width: 100%; max-width: 325px; margin: 0 auto;
 }
+/* Thẻ trong ô trận đánh: thu gọn lề khung, sao nằm đè lên đáy khung để vừa ô */
+.board-cell .zcard-stage { width: 62%; margin: 23% 0 12%; }
+.board-cell .zcard-stars { position: absolute; left: 0; right: 0; bottom: 1%; margin: 0; }
 .board-cell {
-  position: relative; aspect-ratio: 1 / 1.08;
-  background: rgba(15, 23, 42, 0.45);
-  border: 1.5px solid rgba(100, 135, 175, 0.32);
+  position: relative; aspect-ratio: 1 / 1.2;
+  background: rgba(8, 8, 10, 0.38);
+  border: 1.5px solid rgba(212, 176, 106, 0.28);
+  backdrop-filter: blur(1.5px);
   border-radius: 7px; padding: 3px;
   display: flex; flex-direction: column; justify-content: center;
   overflow: visible;
@@ -607,7 +629,7 @@ html, body {
 }
 
 .bunit-bars {
-  position: absolute; left: 2px; right: 2px; bottom: -3px; z-index: 12;
+  position: absolute; left: 8%; right: 8%; bottom: -9px; z-index: 12;
   background: rgba(0,0,0,0.9); border-radius: 3px; padding: 1px;
 }
 .hp-mini { height: 5px; background: #331111; border-radius: 2px; overflow: hidden; }
@@ -770,7 +792,7 @@ html, body {
 }
 .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-.card-roster-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 6px 4px; }
+.card-roster-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; padding: 4px 2px; }
 .card-roster-grid > * { min-width: 0; }
 .list-card-row {
   background: #10151f; border: 1px solid #242e40; border-radius: 8px;
@@ -935,7 +957,7 @@ html, body {
 .synergy-strip {
   display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
   overflow-x: auto; scrollbar-width: none;
-  background: #070a11; border: 1px solid #2b3648;
+  background: #0a0a0c; border: 1px solid #2e2a22;
   border-radius: 6px; padding: 4px 7px; margin-bottom: 7px;
   cursor: pointer;
 }
@@ -978,33 +1000,39 @@ html, body {
 }
 .afk-claim-btn:active { transform: scale(0.96); }
 
-/* 3 Cổng Chế Độ Chinh Phục Lớn (Boss Thế Giới · Tháp 100 Tầng · Cúp 16 Đội) */
+/* 3 Cổng Chế Độ Chinh Phục: băng rôn ngang có tranh minh họa (vẽ bằng Gemini) */
 .hub-arena-trio {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+  display: flex; flex-direction: column; gap: 8px;
 }
 .hub-portal-card {
-  position: relative;
-  background: linear-gradient(180deg, #1a2132 0%, #0e131e 65%, #090c13 100%);
+  position: relative; overflow: hidden;
+  height: 92px;
   border: 1.5px solid #6b5835;
-  border-radius: 10px; padding: 7px 6px 6px;
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  cursor: pointer;
+  border-radius: 10px;
+  display: flex; align-items: center;
+  cursor: pointer; background: #0b0b0d;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 4px 10px rgba(0,0,0,0.8);
 }
-.hub-portal-card.boss { border-color: #991b1b; background: linear-gradient(180deg, #2b1316 0%, #140b0e 75%, #0a0709 100%); }
-.hub-portal-card.tower { border-color: #6b21a8; background: linear-gradient(180deg, #211536 0%, #110c1f 75%, #090711 100%); }
-.hub-portal-card.cup { border-color: #a16207; background: linear-gradient(180deg, #291f0e 0%, #151008 75%, #0a0805 100%); }
-.hub-portal-card:active { transform: translateY(2px); }
-.hub-portal-art {
-  width: 44px; height: 44px; border-radius: 9px;
-  border: 1.5px solid rgba(212, 176, 106, 0.65);
-  object-fit: cover; margin-bottom: 4px;
-  box-shadow: 0 3px 8px rgba(0,0,0,0.85);
+.hub-portal-card::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(90deg, rgba(8,8,10,0.92) 0%, rgba(8,8,10,0.55) 38%, rgba(8,8,10,0) 62%);
+  box-shadow: inset 0 0 0 1px rgba(212,176,106,0.18);
+  border-radius: 9px;
 }
-.hub-portal-name { font-size: 10.5px; font-weight: 900; color: #f8fafc; letter-spacing: 0.2px; }
-.hub-portal-sub { font-size: 9px; font-weight: 700; color: #e8c87d; margin-top: 1px; }
+.hub-portal-card.boss  { border-color: #b4532a; }
+.hub-portal-card.tower { border-color: #7e3fb8; }
+.hub-portal-card.cup   { border-color: #c19a4a; }
+.hub-portal-card:active { transform: translateY(2px); }
+.hub-banner-art {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: 70% 50%;
+}
+.hub-banner-art.fallback { left: auto; right: 14px; top: 50%; width: 64px; height: 64px; transform: translateY(-50%); border-radius: 10px; }
+.hub-banner-txt { position: relative; z-index: 2; padding-left: 16px; text-align: left; }
+.hub-portal-name { font-size: 17px; font-weight: 900; color: #f8fafc; letter-spacing: 0.6px; text-shadow: 0 2px 4px #000; }
+.hub-portal-sub { font-size: 11.5px; font-weight: 700; color: #e8c87d; margin-top: 2px; text-shadow: 0 1px 3px #000; }
 .hub-pill-tag {
-  position: absolute; top: -5px; right: -3px;
+  position: absolute; top: 7px; right: 8px; z-index: 3;
   background: linear-gradient(180deg, #dc2626, #991b1b);
   border: 1px solid #fef08a; color: #fff;
   font-size: 8.5px; font-weight: 900; padding: 1px 5px; border-radius: 99px;
@@ -1086,3 +1114,5 @@ html, body {
   position: absolute; inset: 0; display: grid; place-items: center;
   font-size: 8.5px; font-weight: 900; color: #fff; text-shadow: 0 1px 2px #000;
 }
+/* Thẻ trong ô đội hình to hơn một chút (khung được phép tràn nhẹ sang khe giữa các ô) */
+.squad-slot .zcard-stage, .squad-slot .empty-slot { width: 78%; margin: 30% 0 16%; }

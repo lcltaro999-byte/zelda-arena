@@ -14,7 +14,7 @@ window.VFX = (() => {
       if (SPRITES[name]) return;
       const img = new Image();
       img.decoding = 'async';
-      img.src = `vfx/${name}.webp`;
+      img.src = `vfx/${name}.webp?v=2`;
       SPRITES[name] = img;
     });
   }

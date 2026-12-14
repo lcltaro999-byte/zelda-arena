@@ -13,16 +13,17 @@
     "date": "2026-12-13"
   },
   "web": {
-    "version": "1.2.0",
-    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.2.0.zip",
+    "version": "1.2.1",
+    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.2.1.zip",
     "minApk": 3,
-    "checksum": "1a62dc95c98292a3e547c302f23c71f13fedd2eb393ba6bdff10dd44a54f57e8",
+    "checksum": "793de45d665eec5051b9b0e51aa79469b9ff3f41d855f57c8fbb75632dda5511",
     "notes": [
-      "Đại cập nhật 60 Tướng Chibi 3D, Khu 8 Thánh Địa Tinh Hà & Giftcode ZELDA60",
-      "3 Chế độ mới: Săn Đại Boss Thế Giới, Tháp 100 Tầng + Rương AFK & Cúp Chiến Thần 16 Đội",
-      "Kích Hệ & Duyên Phận, Phép Bổ Trợ bấm tay trong trận, Lò Rèn +15, Trang Phục 3D & Hub Dark-Fantasy mới"
+      "Giao diện mới: khung thẻ đẹp hơn, thư viện 3 cột, banner Boss/Tháp/Cúp",
+      "Đội hình 5 ô đều nhau, đánh dấu Đội trưởng rõ ràng",
+      "Sân đấu mới: đấu trường đá về đêm",
+      "Vẽ lại toàn bộ hiệu ứng tuyệt kỹ"
     ],
-    "date": "2026-12-13"
+    "date": "2026-12-14"
   },
   "gifts": []
 }

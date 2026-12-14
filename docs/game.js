@@ -572,8 +572,9 @@
 
     const slotsHTML = state.squad.map((id, idx) => {
       const c = id ? getCard(id) : null;
-      if (!c) return `<div class="empty-slot" data-pick-slot="${idx}" title="Chọn tướng ra trận">+</div>`;
-      return `<div data-open-slot="${idx}">${ART.renderCardHTML(c, { leader: idx === 0 })}</div>`;
+      const cap = idx === 0 ? `${ART.ico('crown', 11)} Đội trưởng` : `Ô ${idx + 1}`;
+      if (!c) return `<div class="squad-slot ${idx === 0 ? 'lead' : ''}"><div class="empty-slot" data-pick-slot="${idx}" title="Chọn tướng ra trận">+</div><div class="slot-cap">${cap}</div></div>`;
+      return `<div class="squad-slot ${idx === 0 ? 'lead' : ''}" data-open-slot="${idx}">${ART.renderCardHTML(c)}<div class="slot-cap">${cap}</div></div>`;
     }).join('');
 
     const synHTML = syn.active.length
@@ -625,19 +626,25 @@
         <div class="hub-arena-trio">
           <div class="hub-portal-card boss" data-go="boss">
             ${state.worldBoss.triesLeft > 0 ? `<span class="hub-pill-tag">${state.worldBoss.triesLeft} lượt</span>` : ''}
-            <img src="ui/hub_boss.webp" class="hub-portal-art" alt="">
-            <div class="hub-portal-name">BOSS THẾ GIỚI</div>
-            <div class="hub-portal-sub">Rồng & Baron</div>
+            <img src="ui/banner_boss.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_boss.webp';this.classList.add('fallback')">
+            <div class="hub-banner-txt">
+              <div class="hub-portal-name">BOSS THẾ GIỚI</div>
+              <div class="hub-portal-sub">Rồng & Baron</div>
+            </div>
           </div>
           <div class="hub-portal-card tower" data-go="tower">
-            <img src="ui/hub_tower.webp" class="hub-portal-art" alt="">
-            <div class="hub-portal-name">THÁP 100 TẦNG</div>
-            <div class="hub-portal-sub">Tầng ${state.towerFloor}/100</div>
+            <img src="ui/banner_tower.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_tower.webp';this.classList.add('fallback')">
+            <div class="hub-banner-txt">
+              <div class="hub-portal-name">THÁP 100 TẦNG</div>
+              <div class="hub-portal-sub">Tầng ${state.towerFloor}/100</div>
+            </div>
           </div>
           <div class="hub-portal-card cup" data-go="cup">
-            <img src="ui/hub_cup.webp" class="hub-portal-art" alt="">
-            <div class="hub-portal-name">CÚP 16 ĐỘI</div>
-            <div class="hub-portal-sub">${cupLabel}</div>
+            <img src="ui/banner_cup.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_cup.webp';this.classList.add('fallback')">
+            <div class="hub-banner-txt">
+              <div class="hub-portal-name">CÚP 16 ĐỘI</div>
+              <div class="hub-portal-sub">${cupLabel}</div>
+            </div>
           </div>
         </div>
 
