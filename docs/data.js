@@ -398,28 +398,43 @@ window.GAME_DATA = {
     }
   ],
 
-  // 16 Trang Bị Chuẩn MOBA — Hỗ trợ Rèn +1 → +15 & Nội Tại Thực Chiến Trong Trận!
+  // Hệ Thống Trang Bị Chuẩn MOBA: 8 Mảnh Nhỏ Sơ Cấp (ghép dần lên) -> 16 Trang Bị Hoàn Chỉnh 3★ -> 7★ (Rèn +1 -> +15)
   EQUIPS: [
-    { id: 'eq_kiem_dai',        name: 'Kiếm Dài Doran',                rarity: 1, hp: 120,  ad: 72,  ap: 0,   arm: 0,   mr: 0,   price: 4000,   eff: 'lifesteal_sm', passive: 'Nội tại: Hút 5% máu trên đòn đánh vật lý.' },
-    { id: 'eq_nhan_phep',       name: 'Nhẫn Pha Lê Doran',             rarity: 1, hp: 120,  ad: 0,   ap: 76,  arm: 0,   mr: 0,   price: 4000,   eff: 'mana_spark',   passive: 'Nội tại: 25% cơ hội +1 Nộ ngay đầu trận.' },
-    { id: 'eq_giap_lua',        name: 'Giáp Lửa Thái Dương',           rarity: 1, hp: 420,  ad: 0,   ap: 0,   arm: 28,  mr: 12,  price: 4000,   eff: 'sunfire',      passive: 'Nội tại Hỏa Giáp: Thiêu đốt kẻ địch đối diện mỗi lượt!' },
+    // --- BẬC 0 (2★ TRẮNG): 8 MẢNH TRANG BỊ NHỎ SƠ CẤP (Rơi từ Đi Săn/Thám Hiểm & bán tại Cửa Hàng để ghép lên đồ lớn!) ---
+    { id: 'eq_dao_gam',         name: 'Đoản Kiếm Sắt',                 rarity: 0, isFragment: true, hp: 0,    ad: 42,  ap: 0,   arm: 0,   mr: 0,   price: 1500,   passive: 'Mảnh sơ cấp: Mặc tạm hoặc ghép lên Kiếm Dài Doran, Đại Kiếm B.F.' },
+    { id: 'eq_cuoc_chim',       name: 'Cuốc Chim Chiến',               rarity: 0, isFragment: true, hp: 0,    ad: 62,  ap: 0,   arm: 0,   mr: 0,   price: 2200,   passive: 'Mảnh sơ cấp: Ghép lên Cung Xanh Vĩnh Cửu, Đại Kiếm B.F, Vô Cực.' },
+    { id: 'eq_sach_cu',         name: 'Sách Cổ Ma Pháp',               rarity: 0, isFragment: true, hp: 0,    ad: 0,   ap: 48,  arm: 0,   mr: 0,   price: 1500,   passive: 'Mảnh sơ cấp: Mặc tạm hoặc ghép lên Nhẫn Pha Lê Doran, Trượng Hư Không.' },
+    { id: 'eq_gay_phep',        name: 'Đũa Phép Bùng Nổ',              rarity: 0, isFragment: true, hp: 0,    ad: 0,   ap: 68,  arm: 0,   mr: 0,   price: 2200,   passive: 'Mảnh sơ cấp: Ghép lên Trượng Rylai, Trượng Trường Sinh, Mũ Rabadon.' },
+    { id: 'eq_hong_ngoc',       name: 'Hồng Ngọc Sinh Mệnh',           rarity: 0, isFragment: true, hp: 260,  ad: 0,   ap: 0,   arm: 0,   mr: 0,   price: 1500,   passive: 'Mảnh sơ cấp: Tăng Máu & ghép lên Kiếm/Nhẫn Doran, Giáp Lửa, Rylai.' },
+    { id: 'eq_giap_vai',        name: 'Giáp Vải Hộ Thân',              rarity: 0, isFragment: true, hp: 0,    ad: 0,   ap: 0,   arm: 22,  mr: 0,   price: 1500,   passive: 'Mảnh sơ cấp: Tăng Giáp & ghép lên Giáp Lửa, Khiên Randuin, Giáp Gai.' },
+    { id: 'eq_ao_khang',        name: 'Áo Choàng Kháng Phép',          rarity: 0, isFragment: true, hp: 0,    ad: 0,   ap: 0,   arm: 0,   mr: 22,  price: 1500,   passive: 'Mảnh sơ cấp: Tăng Kháng Phép & ghép lên Dây Chuyền Banshee, Giáp Thiên Thần.' },
+    { id: 'eq_gang_chi_mang',   name: 'Găng Tay Chí Mạng',             rarity: 0, isFragment: true, hp: 80,   ad: 35,  ap: 0,   arm: 0,   mr: 0,   price: 2000,   passive: 'Mảnh sơ cấp: Ghép lên Đại Kiếm B.F và Vô Cực Đại Kiếm.' },
 
-    { id: 'eq_cung_xanh',       name: 'Cung Xanh Vĩnh Cửu',            rarity: 2, hp: 150,  ad: 165, ap: 0,   arm: 0,   mr: 0,   price: 15000,  eff: 'armor_pen',    passive: 'Nội tại Xuyên Phá: Đòn đánh bỏ qua 30% Giáp vật lý!' },
-    { id: 'eq_truong_bang',     name: 'Trượng Pha Lê Rylai',           rarity: 2, hp: 360,  ad: 0,   ap: 160, arm: 0,   mr: 18,  price: 15000,  eff: 'chill',        passive: 'Nội tại Sương Giá: Tuyệt kỹ làm đóng băng giảm 15% Công địch!' },
-    { id: 'eq_khien_bang',      name: 'Khiên Hiệp Sĩ Randuin',         rarity: 2, hp: 780,  ad: 0,   ap: 0,   arm: 55,  mr: 28,  price: 15000,  eff: 'crit_guard',   passive: 'Nội tại Thép Lạnh: Giảm 25% sát thương Chí Mạng nhận vào!' },
-    { id: 'eq_day_chuyen',      name: 'Dây Chuyền Chữ Thập Banshee',   rarity: 2, hp: 680,  ad: 0,   ap: 75,  arm: 18,  mr: 58,  price: 15000,  eff: 'start_shield', passive: 'Nội tại Màn Chắn: Bật Khiên Kháng Phép 14% Máu đầu trận!' },
+    // --- BẬC 1 (3★ LỤC): GHÉP TỪ 2 MẢNH NHỎ SƠ CẤP ---
+    { id: 'eq_kiem_dai',        name: 'Kiếm Dài Doran',                rarity: 1, recipe: ['eq_dao_gam', 'eq_hong_ngoc'],                       craftGold: 800,   hp: 120,  ad: 72,  ap: 0,   arm: 0,   mr: 0,   price: 4000,   eff: 'lifesteal_sm', passive: 'Nội tại: Hút 5% máu trên đòn đánh vật lý.' },
+    { id: 'eq_nhan_phep',       name: 'Nhẫn Pha Lê Doran',             rarity: 1, recipe: ['eq_sach_cu', 'eq_hong_ngoc'],                       craftGold: 800,   hp: 120,  ad: 0,   ap: 76,  arm: 0,   mr: 0,   price: 4000,   eff: 'mana_spark',   passive: 'Nội tại: 25% cơ hội +1 Nộ ngay đầu trận.' },
+    { id: 'eq_giap_lua',        name: 'Giáp Lửa Thái Dương',           rarity: 1, recipe: ['eq_hong_ngoc', 'eq_giap_vai'],                      craftGold: 800,   hp: 420,  ad: 0,   ap: 0,   arm: 28,  mr: 12,  price: 4000,   eff: 'sunfire',      passive: 'Nội tại Hỏa Giáp: Thiêu đốt kẻ địch đối diện mỗi lượt!' },
 
-    { id: 'eq_kiem_bf',         name: 'Đại Kiếm B.F',                  rarity: 3, hp: 0,    ad: 335, ap: 0,   arm: 15,  mr: 0,   price: 48000,  eff: 'crit_rate',    passive: 'Nội tại Sắc Bén: +12% Tỉ lệ Chí Mạng!' },
-    { id: 'eq_truong_ts',       name: 'Trượng Trường Sinh',            rarity: 3, hp: 480,  ad: 0,   ap: 315, arm: 10,  mr: 30,  price: 48000,  eff: 'regen',        passive: 'Nội tại Vĩnh Cửu: Tự hồi 7% Máu tối đa mỗi khi đến lượt!' },
-    { id: 'eq_giap_gai',        name: 'Giáp Gai Phản Đòn',             rarity: 3, hp: 1550, ad: 0,   ap: 0,   arm: 96,  mr: 45,  price: 48000,  eff: 'thorn',        passive: 'Nội tại Phản Gai: Phản lại 24% sát thương về kẻ tấn công!' },
-    { id: 'eq_truong_hu_khong', name: 'Quyền Trượng Đầu Lâu Hư Không', rarity: 3, hp: 300,  ad: 0,   ap: 350, arm: 0,   mr: 35,  price: 52000,  eff: 'magic_pen',    passive: 'Nội tại Hư Không: Đòn phép xuyên thủng 35% Kháng Phép!' },
+    // --- BẬC 2 (4★ LAM): GHÉP TỪ TRANG BỊ LỤC & MẢNH NHỎ ---
+    { id: 'eq_cung_xanh',       name: 'Cung Xanh Vĩnh Cửu',            rarity: 2, recipe: ['eq_kiem_dai', 'eq_cuoc_chim'],                      craftGold: 4500,  hp: 150,  ad: 165, ap: 0,   arm: 0,   mr: 0,   price: 15000,  eff: 'armor_pen',    passive: 'Nội tại Xuyên Phá: Đòn đánh bỏ qua 30% Giáp vật lý!' },
+    { id: 'eq_truong_bang',     name: 'Trượng Pha Lê Rylai',           rarity: 2, recipe: ['eq_gay_phep', 'eq_hong_ngoc'],                      craftGold: 4500,  hp: 360,  ad: 0,   ap: 160, arm: 0,   mr: 18,  price: 15000,  eff: 'chill',        passive: 'Nội tại Sương Giá: Tuyệt kỹ làm đóng băng giảm 15% Công địch!' },
+    { id: 'eq_khien_bang',      name: 'Khiên Hiệp Sĩ Randuin',         rarity: 2, recipe: ['eq_giap_lua', 'eq_giap_vai'],                       craftGold: 4500,  hp: 780,  ad: 0,   ap: 0,   arm: 55,  mr: 28,  price: 15000,  eff: 'crit_guard',   passive: 'Nội tại Thép Lạnh: Giảm 25% sát thương Chí Mạng nhận vào!' },
+    { id: 'eq_day_chuyen',      name: 'Dây Chuyền Chữ Thập Banshee',   rarity: 2, recipe: ['eq_nhan_phep', 'eq_ao_khang'],                      craftGold: 4500,  hp: 680,  ad: 0,   ap: 75,  arm: 18,  mr: 58,  price: 15000,  eff: 'start_shield', passive: 'Nội tại Màn Chắn: Bật Khiên Kháng Phép 14% Máu đầu trận!' },
 
-    { id: 'eq_song_kiem',       name: 'Song Kiếm Tai Ương',            rarity: 4, hp: 500,  ad: 250, ap: 490, arm: 22,  mr: 25,  price: 135000, eff: 'spellblade',   passive: 'Nội tại Kiếm Phép: Đòn đánh kèm thêm 20% sát thương phép!' },
-    { id: 'eq_vo_cuc',          name: 'Vô Cực Đại Kiếm',               rarity: 4, hp: 350,  ad: 580, ap: 0,   arm: 25,  mr: 0,   price: 135000, eff: 'infinity_crit',passive: 'Nội tại Vô Cực: +15% Chí Mạng & nâng sát thương Chí Mạng lên 215%!' },
-    { id: 'eq_giap_thien_than', name: 'Giáp Thiên Thần Hộ Mệnh',       rarity: 4, hp: 2550, ad: 0,   ap: 0,   arm: 142, mr: 128, price: 135000, eff: 'revive',       passive: 'Nội tại Hộ Mệnh: Tướng gục ngã tự HỒI SINH 1 lần với 40% Máu!' },
+    // --- BẬC 3 (5★ TÍM): GHÉP TỪ TRANG BỊ LAM & MẢNH NHỎ ---
+    { id: 'eq_kiem_bf',         name: 'Đại Kiếm B.F',                  rarity: 3, recipe: ['eq_cuoc_chim', 'eq_dao_gam', 'eq_gang_chi_mang'],   craftGold: 15000, hp: 0,    ad: 335, ap: 0,   arm: 15,  mr: 0,   price: 48000,  eff: 'crit_rate',    passive: 'Nội tại Sắc Bén: +12% Tỉ lệ Chí Mạng!' },
+    { id: 'eq_truong_ts',       name: 'Trượng Trường Sinh',            rarity: 3, recipe: ['eq_truong_bang', 'eq_gay_phep'],                    craftGold: 15000, hp: 480,  ad: 0,   ap: 315, arm: 10,  mr: 30,  price: 48000,  eff: 'regen',        passive: 'Nội tại Vĩnh Cửu: Tự hồi 7% Máu tối đa mỗi khi đến lượt!' },
+    { id: 'eq_giap_gai',        name: 'Giáp Gai Phản Đòn',             rarity: 3, recipe: ['eq_khien_bang', 'eq_giap_vai'],                     craftGold: 15000, hp: 1550, ad: 0,   ap: 0,   arm: 96,  mr: 45,  price: 48000,  eff: 'thorn',        passive: 'Nội tại Phản Gai: Phản lại 24% sát thương về kẻ tấn công!' },
+    { id: 'eq_truong_hu_khong', name: 'Quyền Trượng Đầu Lâu Hư Không', rarity: 3, recipe: ['eq_gay_phep', 'eq_sach_cu', 'eq_ao_khang'],         craftGold: 16000, hp: 300,  ad: 0,   ap: 350, arm: 0,   mr: 35,  price: 52000,  eff: 'magic_pen',    passive: 'Nội tại Hư Không: Đòn phép xuyên thủng 35% Kháng Phép!' },
 
-    { id: 'eq_huyet_kiem',      name: 'Huyết Kiếm Tối Thượng',         rarity: 5, hp: 1250, ad: 930, ap: 0,   arm: 60,  mr: 48,  price: 380000, eff: 'bloodthirst',  passive: 'Nội tại Huyết Kiếm: Hút 20% Máu mỗi đòn đánh & tràn thành Khiên!' },
-    { id: 'eq_mu_phu_thuy',     name: 'Mũ Phù Thủy Rabadon',           rarity: 5, hp: 1300, ad: 0,   ap: 980, arm: 45,  mr: 75,  price: 380000, eff: 'rabadon',      passive: 'Nội tại Tuyệt Đỉnh: Khuếch đại thêm +25% tổng Công Phép!' }
+    // --- BẬC 4 (6★ CAM HUYỀN THOẠI): GHÉP TỪ TRANG BỊ TÍM & LAM ---
+    { id: 'eq_song_kiem',       name: 'Song Kiếm Tai Ương',            rarity: 4, recipe: ['eq_kiem_dai', 'eq_truong_bang', 'eq_gay_phep'],     craftGold: 38000, hp: 500,  ad: 250, ap: 490, arm: 22,  mr: 25,  price: 135000, eff: 'spellblade',   passive: 'Nội tại Kiếm Phép: Đòn đánh kèm thêm 20% sát thương phép!' },
+    { id: 'eq_vo_cuc',          name: 'Vô Cực Đại Kiếm',               rarity: 4, recipe: ['eq_kiem_bf', 'eq_cuoc_chim', 'eq_gang_chi_mang'],   craftGold: 38000, hp: 350,  ad: 580, ap: 0,   arm: 25,  mr: 0,   price: 135000, eff: 'infinity_crit',passive: 'Nội tại Vô Cực: +15% Chí Mạng & nâng sát thương Chí Mạng lên 215%!' },
+    { id: 'eq_giap_thien_than', name: 'Giáp Thiên Thần Hộ Mệnh',       rarity: 4, recipe: ['eq_kiem_bf', 'eq_khien_bang', 'eq_ao_khang'],       craftGold: 38000, hp: 2550, ad: 0,   ap: 0,   arm: 142, mr: 128, price: 135000, eff: 'revive',       passive: 'Nội tại Hộ Mệnh: Tướng gục ngã tự HỒI SINH 1 lần với 40% Máu!' },
+
+    // --- BẬC 5 (7★ ĐỎ THẦN KHÍ): ĐỈNH CAO HỢP THÀNH TỪ TRANG BỊ CAM/TÍM/LAM ---
+    { id: 'eq_huyet_kiem',      name: 'Huyết Kiếm Tối Thượng',         rarity: 5, recipe: ['eq_vo_cuc', 'eq_cung_xanh', 'eq_kiem_dai'],         craftGold: 95000, hp: 1250, ad: 930, ap: 0,   arm: 60,  mr: 48,  price: 380000, eff: 'bloodthirst',  passive: 'Nội tại Huyết Kiếm: Hút 20% Máu mỗi đòn đánh & tràn thành Khiên!' },
+    { id: 'eq_mu_phu_thuy',     name: 'Mũ Phù Thủy Rabadon',           rarity: 5, recipe: ['eq_truong_ts', 'eq_truong_hu_khong', 'eq_gay_phep'],craftGold: 95000, hp: 1300, ad: 0,   ap: 980, arm: 45,  mr: 75,  price: 380000, eff: 'rabadon',      passive: 'Nội tại Tuyệt Đỉnh: Khuếch đại thêm +25% tổng Công Phép!' }
   ],
 
   // KÍCH HỆ VAI TRÒ & DUYÊN PHẬN ANH HÙNG (Tự động bật khi xếp chung vào đội hình 5 người!)

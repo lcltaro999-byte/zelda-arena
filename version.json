@@ -1,26 +1,26 @@
 {
   "apk": {
-    "code": 5,
-    "name": "1.4",
+    "code": 6,
+    "name": "1.5",
     "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/Zelda-Arena.apk",
     "size": "20,2 MB",
     "force": false,
     "notes": [
-      "Đại lột xác Thần Hóa HDR: Vẽ mới 100% 60 Tướng, 2 Đại Boss & 6 Trang Phục với Linh Thú Hộ Thể và Pháp Trận Cổ Ngữ",
-      "Nâng cấp trọn bộ 44 hiệu ứng Tuyệt Kỹ HDR Bloom 2 lớp tự phát sáng rực rỡ trên sân đấu",
-      "Chế tác mới 18 âm thanh đánh thường, chí mạng & tuyệt kỹ Sub-Bass đầm lực + Logo App mới Huyết Long Song Kiếm Z"
+      "Màn hình Đội Hình & Bàn Cờ 6 Ô mới hợp nhất Đổi Tướng trực quan + Chi tiết tướng hiển thị 100% nguyên vẹn không cắt ảnh",
+      "Thêm 8 Mảnh Trang Bị Nhỏ sơ cấp & Xưởng Ghép Cây Đồ MOBA từ mảnh nhỏ lên 16 Thần Khí 3★–7★",
+      "Bàn Cường Hóa đặt nút Cường Hóa ngay trên đầu không cần vuốt + Hiệu ứng âm thanh & tia lửa Đập Búa Rèn, Ghép Đồ, Cường Hóa"
     ],
     "date": "2026-12-14"
   },
   "web": {
-    "version": "1.4.0",
-    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.4.0.zip",
-    "minApk": 5,
-    "checksum": "5e16a462106949c807d1773e0252b8b82f6d70cfb15745f96169a0a6555991f9",
+    "version": "1.5.0",
+    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.5.0.zip",
+    "minApk": 6,
+    "checksum": "a9293a2fa53f04f4a13957a2750be9ff7660125832dbf228102d4a12d4442667",
     "notes": [
-      "Đại lột xác Thần Hóa HDR: Vẽ mới 100% 60 Tướng, 2 Đại Boss & 6 Trang Phục với Linh Thú Hộ Thể và Pháp Trận Cổ Ngữ",
-      "Nâng cấp trọn bộ 44 hiệu ứng Tuyệt Kỹ HDR Bloom 2 lớp tự phát sáng rực rỡ trên sân đấu",
-      "Chế tác mới 18 âm thanh đánh thường, chí mạng & tuyệt kỹ Sub-Bass đầm lực + Logo App mới Huyết Long Song Kiếm Z"
+      "Màn hình Đội Hình & Bàn Cờ 6 Ô mới hợp nhất Đổi Tướng trực quan + Chi tiết tướng hiển thị 100% nguyên vẹn không cắt ảnh",
+      "Thêm 8 Mảnh Trang Bị Nhỏ sơ cấp & Xưởng Ghép Cây Đồ MOBA từ mảnh nhỏ lên 16 Thần Khí 3★–7★",
+      "Bàn Cường Hóa đặt nút Cường Hóa ngay trên đầu không cần vuốt + Hiệu ứng âm thanh & tia lửa Đập Búa Rèn, Ghép Đồ, Cường Hóa"
     ],
     "date": "2026-12-14"
   },

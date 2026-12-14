@@ -166,19 +166,25 @@ window.ART = (() => {
   function heroPortraitHTML(hero, rarity = hero.baseRarity, big = false, skinId = null) {
     const rar = window.GAME_DATA.RARITIES[rarity] || window.GAME_DATA.RARITIES[0];
     const artKey = skinId || (window.ACTIVE_SKINS && window.ACTIVE_SKINS[hero.id]) || hero.id;
+    const elem = heroElem(hero);
     return `
       <div class="portrait-box rar-aura-${rar.code} ${big ? 'is-big' : ''}">
-        <img src="heroes/${artKey}.webp?v=32" onerror="this.src='heroes/${hero.id}.webp?v=32'" alt="${hero.name}" class="hero-img" loading="eager">
+        <img src="ui/elem/${elem}.webp" alt="" class="portrait-elem-bg" loading="eager">
+        <img src="heroes_cut/${artKey}.webp?v=36" onerror="this.style.display='none'" alt="" class="portrait-blur-fill" loading="eager">
+        <div class="portrait-floor-glow"></div>
+        <img src="heroes_cut/${artKey}.webp?v=36" onerror="this.onerror=null;this.src='heroes/${hero.id}.webp?v=36'" alt="${hero.name}" class="hero-img" loading="eager">
       </div>
     `;
   }
 
   function equipSVG(eq, lv = 0) {
-    const rar = window.GAME_DATA.RARITIES[eq.rarity] || window.GAME_DATA.RARITIES[1];
+    if (!eq) return '';
+    const rar = window.GAME_DATA.RARITIES[eq.rarity] || window.GAME_DATA.RARITIES[0];
     const glowCls = lv >= 12 ? 'eq-plus-max' : lv >= 7 ? 'eq-plus-mid' : '';
     return `
-      <div class="eq-icon-frame eq-rar-${rar.code} ${glowCls}" title="${eq.name}${lv > 0 ? ' +' + lv : ''}" style="position:relative">
-        <img src="equips/${eq.id}.webp" alt="${eq.name}" class="eq-img">
+      <div class="eq-icon-frame eq-rar-${rar.code} ${eq.isFragment ? 'is-frag' : ''} ${glowCls}" title="${eq.name}${lv > 0 ? ' +' + lv : ''}" style="position:relative">
+        <img src="equips/${eq.id}.webp?v=37" alt="${eq.name}" class="eq-img">
+        ${eq.isFragment && lv === 0 ? `<span class="eq-frag-tag">Mảnh</span>` : ''}
         ${lv > 0 ? `<span class="eq-lv-tag">+${lv}</span>` : ''}
       </div>
     `;
@@ -249,7 +255,7 @@ window.ART = (() => {
           </div>
           <img src="frames/frame_${rar.code}.webp" alt="" class="zcard-frame-img" style="${frameStyle(rar.code)}">
           <div class="zcard-popout-layer">
-            <img src="heroes_cut/${artKey}.webp?v=32" alt="" class="zcard-pop-img" onerror="this.style.display='none'">
+            <img src="heroes_cut/${artKey}.webp?v=35" alt="" class="zcard-pop-img" onerror="this.style.display='none'">
           </div>
 
           ${opts.leader ? `<span class="leader-crown" title="Đội Trưởng">${ico('crown', 15)}</span>` : ''}

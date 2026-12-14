@@ -271,7 +271,9 @@ window.SFX = (() => {
       '[data-wb-tab]', '[data-wb-claim]', '[data-fg-card]', '[data-fg-slot]',
       '[data-buy-skin]', '[data-toggle-skin]', '[data-buy-eq]', '[data-pick-sp]',
       '[data-switch-slot]', '[data-sel-fr]', '[data-quick-code]', '[data-claim-q]',
-      '[data-fodder-uid]', '[data-altar-slot]', '[data-pick-altar]'
+      '[data-fodder-uid]', '[data-altar-slot]', '[data-pick-altar]',
+      '[data-form-cell]', '[data-form-pick]', '[data-forge-tab]',
+      '[data-select-recipe]', '[data-craft-node]', '[data-quick-buy-frag]', '[data-enh-slot]'
     ].join(',');
 
     document.addEventListener('click', (e) => {
@@ -279,8 +281,13 @@ window.SFX = (() => {
       if (!t || t.disabled) return;
       // Nút Bật/Tắt loa tự xử lý riêng để khi tắt loa thì im lặng ngay
       if (t.id === 'btn-sound') return;
-      // Nút tung Phép Bổ Trợ đang sẵn sàng hoặc nút Biểu diễn chiêu thức trong sàn đấu phát tiếng chiêu thật
-      if (t.id === 'btn-replay-demo' || t.id === 'btn-replay-basic') return;
+      // Các nút hành động lớn có hiệu ứng âm thanh riêng (Đập Búa Rèn, Ghép Đồ, Cường Hóa, Tiến Hóa, Tế Đàn) không đè tiếng click nhỏ
+      const SPECIAL_SFX_IDS = new Set([
+        'btn-replay-demo', 'btn-replay-basic',
+        'btn-do-forge', 'btn-safe-forge', 'btn-do-craft-eq', 'btn-fast-craft-eq',
+        'btn-do-enhance', 'btn-do-evolve', 'btn-do-altar'
+      ]);
+      if (SPECIAL_SFX_IDS.has(t.id) || (t.hasAttribute && t.hasAttribute('data-upgrade-worn-eq'))) return;
       if (t.classList && t.classList.contains('spell-battle-btn') && !t.classList.contains('on-cd')) return;
       unifiedClick();
     }, true);
@@ -1066,7 +1073,70 @@ window.SFX = (() => {
     basicImpact,
     skillImpact,
 
-    forgeHammer() { unifiedClick(); },
+    forgeHammer(success = true, nextLv = 1) {
+      const pitchStep = Math.min(0.28, Math.max(0, (nextLv - 1) * 0.018));
+      // Tiếng búa tạ giáng xuống đe sắt nung đỏ + cộng hưởng chuông kim loại
+      play('sword_clash',      { vol: 0.96, rate: 0.88 + pitchStep });
+      play('hit_armor_crunch', { vol: 0.84, rate: 0.94 + pitchStep * 0.5 });
+      play('fire_ignite',      { vol: 0.78, rate: 1.05, delay: 0.04, maxDur: 0.9 });
+      play('ui_forge',         { vol: 0.75, rate: 1.0 + pitchStep * 0.4, delay: 0.02, maxDur: 1.35 });
+
+      const c = ensure();
+      if (c) {
+        const t0 = c.currentTime;
+        // Sub-bass lực nện đe rèn đầm chắc
+        const sub = c.createOscillator();
+        const gSub = c.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(128, t0);
+        sub.frequency.exponentialRampToValueAtTime(38, t0 + 0.16);
+        gSub.gain.setValueAtTime(0.001, t0);
+        gSub.gain.linearRampToValueAtTime(0.32, t0 + 0.006);
+        gSub.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+        sub.connect(gSub);
+        gSub.connect(dryBus || c.destination);
+        sub.start(t0);
+        sub.stop(t0 + 0.2);
+
+        // Hồi âm chuông thép ngân vang trên đe
+        const ringFreqs = success ? [1420 * (1 + pitchStep * 0.5), 2135 * (1 + pitchStep * 0.5)] : [620, 465];
+        ringFreqs.forEach((freq, idx) => {
+          const osc = c.createOscillator();
+          const g = c.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t0 + 0.01);
+          if (!success) osc.frequency.exponentialRampToValueAtTime(freq * 0.72, t0 + 0.28);
+          g.gain.setValueAtTime(0.0001, t0 + 0.01);
+          g.gain.linearRampToValueAtTime(idx === 0 ? 0.14 : 0.08, t0 + 0.018);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + (success ? 0.46 : 0.3));
+          osc.connect(g);
+          g.connect(dryBus || c.destination);
+          osc.start(t0 + 0.01);
+          osc.stop(t0 + 0.5);
+        });
+      }
+
+      if (success) {
+        play('magic_shimmer', { vol: 0.84, rate: 1.04 + pitchStep, delay: 0.16, maxDur: 1.1 });
+        play('gong_bell',     { vol: 0.54, rate: 1.35 + pitchStep * 0.5, delay: 0.19, maxDur: 0.9 });
+      } else {
+        play('rock_smash',    { vol: 0.68, rate: 0.78, delay: 0.14, maxDur: 0.65 });
+        play('wind_howl',     { vol: 0.52, rate: 1.28, delay: 0.16, maxDur: 0.6 });
+      }
+    },
+
+    craftEquip(rarity = 2) {
+      // Hai nhịp búa rèn dồn dập hợp kim + bùng lửa đúc thành Thần Khí lớn!
+      play('sword_clash',      { vol: 0.86, rate: 0.94, delay: 0 });
+      play('hit_armor_crunch', { vol: 0.72, rate: 0.98, delay: 0.01 });
+      play('sword_clash',      { vol: 0.96, rate: 1.18, delay: 0.13 });
+      play('fire_roar',        { vol: 0.76, rate: 1.12, delay: 0.20, maxDur: 0.85 });
+      play('ui_forge',         { vol: 0.88, rate: 1.05, delay: 0.18, maxDur: 1.45 });
+      play('magic_shimmer',    { vol: 0.88, rate: 1.06 + rarity * 0.03, delay: 0.30, maxDur: 1.2 });
+      if (rarity >= 3) {
+        play('ui_levelup',     { vol: 0.84, rate: 1.02, delay: 0.34 });
+      }
+    },
 
     summonerSpell(spellId) {
       if (spellId === 'ignite') {
@@ -1099,16 +1169,54 @@ window.SFX = (() => {
       play('harp_strum', { vol: 0.78, maxDur: 1.1 });
     },
 
-    enhanceForge() { unifiedClick(); },
+    enhanceForge(heroId, skillUp = false) {
+      // Luồng linh lực hút thẻ nguyên liệu -> bùng nổ thăng cấp hào quang!
+      play('rewind_whoosh', { vol: 0.80, rate: 1.22, maxDur: 0.7 });
+      play('ui_evolve',     { vol: 0.78, rate: 1.16, delay: 0.08, maxDur: 1.25 });
+      play('ui_levelup',    { vol: 0.92, rate: 1.02, delay: 0.16 });
+      play('magic_shimmer', { vol: 0.82, rate: 1.10, delay: 0.18, maxDur: 1.05 });
+
+      const c = ensure();
+      if (c) {
+        const t0 = c.currentTime;
+        // Sóng tụ lực tăng tốc từ trầm lên cao lúc hấp thụ thẻ phôi
+        const sweep = c.createOscillator();
+        const gSw = c.createGain();
+        sweep.type = 'sine';
+        sweep.frequency.setValueAtTime(195, t0);
+        sweep.frequency.exponentialRampToValueAtTime(780, t0 + 0.22);
+        gSw.gain.setValueAtTime(0.001, t0);
+        gSw.gain.linearRampToValueAtTime(0.16, t0 + 0.08);
+        gSw.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.25);
+        sweep.connect(gSw);
+        gSw.connect(dryBus || c.destination);
+        sweep.start(t0);
+        sweep.stop(t0 + 0.27);
+      }
+
+      if (skillUp) {
+        play('harp_strum', { vol: 0.90, rate: 1.08, delay: 0.26, maxDur: 1.2 });
+        play('gong_bell',  { vol: 0.58, rate: 1.32, delay: 0.28, maxDur: 0.95 });
+      }
+    },
 
     levelUp() {
       play('ui_levelup', { vol: 0.78 });
     },
-    summon() { unifiedClick(); },
+    summon() {
+      play('ui_summon',     { vol: 0.88 });
+      play('magic_shimmer', { vol: 0.78, delay: 0.14, maxDur: 1.2 });
+    },
 
-    evolveAscend() { unifiedClick(); },
+    evolveAscend() {
+      play('ui_evolve',     { vol: 0.92 });
+      play('gong_bell',     { vol: 0.72, rate: 1.12, delay: 0.10, maxDur: 1.2 });
+      play('magic_shimmer', { vol: 0.85, rate: 1.05, delay: 0.18, maxDur: 1.3 });
+    },
 
-    evolve() { unifiedClick(); },
+    evolve() {
+      play('ui_evolve', { vol: 0.88 });
+    },
 
     win() {
       play('ui_victory', { vol: 0.88 });

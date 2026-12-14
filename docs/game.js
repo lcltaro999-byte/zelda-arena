@@ -10,11 +10,25 @@
   let ui = {
     detailUid: null,
     detailTab: 'equip', // equip | info | pk
+    detailReturnTo: 'home',
+    formCell: null,
+    formPendingUid: null,
+    formRoleFilter: 'all',
+    formationReturnTo: 'home',
     enhanceTargetUid: null,
     enhanceFodders: [],
     evolveTargetUid: null,
     forgeCardUid: null,
     forgeSlotIdx: 0,
+    forgeTab: 'craft', // craft | hammer
+    craftTargetId: 'eq_cung_xanh',
+    craftParentStack: [],
+    craftTierFilter: 'all', // all | ready | mid | high
+    enhFxMsg: '',
+    enhFxAt: 0,
+    forgeFxMsg: '',
+    forgeFxOk: true,
+    forgeFxAt: 0,
     bossIdx: 0,
     huntChapter: 0,
     selectedFriendId: 'f1',
@@ -91,7 +105,11 @@
       cards: [cLead, cTank, cIce, cHeal, cMin1, extra1, extra2, f1, f2, f3, f4, f5],
       squad: [cLead.uid, cTank.uid, cIce.uid, cHeal.uid, cMin1.uid],
       formation: [cTank.uid, cMin1.uid, null, cLead.uid, cHeal.uid, cIce.uid],
-      equipBag: ['eq_nhan_phep', 'eq_day_chuyen', 'eq_kiem_bf', 'eq_giap_gai', 'eq_song_kiem'],
+      equipBag: [
+        'eq_dao_gam', 'eq_hong_ngoc', 'eq_cuoc_chim', 'eq_sach_cu', 'eq_giap_vai', 'eq_ao_khang',
+        'eq_gang_chi_mang', 'eq_gay_phep', 'eq_kiem_dai', 'eq_nhan_phep'
+      ],
+      starterFragsV1: true,
       mats: [5, 4, 3, 2, 0], // Đủ nguyên liệu thử Tiến Hóa Lam -> Tím ngay!
       clearedStage: 2,
       usedCodes: [],
@@ -127,6 +145,11 @@
     if (!Array.isArray(state.squad)) state.squad = [state.cards[0].uid, null, null, null, null];
     if (!Array.isArray(state.formation) || state.formation.length < 6) state.formation = [state.cards[0].uid, null, null, null, null, null];
     if (!Array.isArray(state.equipBag)) state.equipBag = [];
+    if (!state.starterFragsV1) {
+      // Tặng túi mảnh trang bị nhỏ khởi đầu cho cả tài khoản cũ để ghép lên đồ lớn ngay!
+      state.equipBag.push('eq_dao_gam', 'eq_hong_ngoc', 'eq_cuoc_chim', 'eq_sach_cu', 'eq_giap_vai', 'eq_ao_khang');
+      state.starterFragsV1 = true;
+    }
     if (!Array.isArray(state.mats) || state.mats.length < 5) state.mats = [0, 0, 0, 0, 0];
     if (!Array.isArray(state.usedCodes)) state.usedCodes = [];
     if (!state.quests || typeof state.quests !== 'object') state.quests = { hunt: 0, pvp: 0, enhance: 0, claimed: {} };
@@ -183,15 +206,25 @@
     if (!skipCloud && window.ZeldaCloud) window.ZeldaCloud.scheduleSync();
   }
 
-  // Đảm bảo bàn cờ 6 ô luôn chứa đúng các thẻ đang có trong squad (5 thẻ + 1 ô null)
-  function syncFormationWithSquad() {
-    const validSquad = state.squad.filter(id => id && getCard(id));
+  // Đảm bảo bàn cờ 6 ô luôn chứa đúng các thẻ đang có trong squad (tối đa 5 thẻ + ít nhất 1 ô trống chiến thuật)
+  function syncFormationWithSquad(replaceMap = null) {
+    if (replaceMap && Array.isArray(state.formation)) {
+      state.formation = state.formation.map(id => (id && replaceMap[id] ? replaceMap[id] : id));
+    }
+    let validSquad = (state.squad || []).filter(id => id && getCard(id));
+    // Khử trùng lặp trong squad nếu có
+    validSquad = Array.from(new Set(validSquad)).slice(0, 5);
+    if (!validSquad.length && state.cards && state.cards[0]) {
+      validSquad = [state.cards[0].uid];
+    }
+    const activeIds = validSquad.slice();
     while (validSquad.length < 5) validSquad.push(null);
-    state.squad = validSquad.slice(0, 5);
+    state.squad = validSquad;
 
-    const activeIds = state.squad.filter(Boolean);
-    const newForm = state.formation.map(id => (id && activeIds.includes(id) ? id : null));
-    // Loại trùng nếu có
+    const baseForm = Array.isArray(state.formation) ? state.formation.slice(0, 6) : [null, null, null, null, null, null];
+    while (baseForm.length < 6) baseForm.push(null);
+    const newForm = baseForm.map(id => (id && activeIds.includes(id) ? id : null));
+
     const seen = new Set();
     for (let i = 0; i < 6; i++) {
       if (newForm[i]) {
@@ -199,14 +232,66 @@
         else seen.add(newForm[i]);
       }
     }
-    // Đặt các thẻ trong squad chưa có chỗ vào ô trống
+    // Đặt các thẻ mới vào đúng hàng ưu tiên (Đỡ Đòn/Đấu Sĩ -> Hàng Trước 0..2, Xạ Thủ/Pháp Sư/Hỗ Trợ -> Hàng Sau 3..5)
     activeIds.forEach(id => {
       if (!seen.has(id)) {
-        const emptyIdx = newForm.findIndex(x => x === null);
-        if (emptyIdx !== -1) { newForm[emptyIdx] = id; seen.add(id); }
+        const c = getCard(id);
+        const h = c ? getHero(c.heroId) : null;
+        const preferOrder = (h && (h.role === 'tank' || h.role === 'warrior'))
+          ? [0, 1, 2, 3, 4, 5]
+          : [3, 4, 5, 0, 1, 2];
+        const emptyIdx = preferOrder.find(idx => newForm[idx] === null);
+        if (emptyIdx !== undefined) {
+          newForm[emptyIdx] = id;
+          seen.add(id);
+        }
       }
     });
     state.formation = newForm;
+  }
+
+  // Đồng bộ ngược từ bàn cờ 6 ô (state.formation) sang 5 ô đội hình (state.squad), giữ nguyên Đội Trưởng
+  function rebuildSquadFromFormation(preferredLeaderUid = null) {
+    const onBoard = [];
+    for (let i = 0; i < 6; i++) {
+      const id = state.formation[i];
+      if (id && getCard(id) && !onBoard.includes(id)) onBoard.push(id);
+    }
+    const trimmed = onBoard.slice(0, 5);
+    const allowSet = new Set(trimmed);
+    state.formation = state.formation.map(id => (id && allowSet.has(id) ? id : null));
+
+    let leader = (preferredLeaderUid && allowSet.has(preferredLeaderUid))
+      ? preferredLeaderUid
+      : (state.squad[0] && allowSet.has(state.squad[0]) ? state.squad[0] : (trimmed[0] || null));
+
+    const prevOrder = (state.squad || []).filter(id => id && allowSet.has(id) && id !== leader);
+    const extras = trimmed.filter(id => id !== leader && !prevOrder.includes(id));
+    const nextSquad = leader ? [leader, ...prevOrder, ...extras] : [];
+    while (nextSquad.length < 5) nextSquad.push(null);
+    state.squad = nextSquad.slice(0, 5);
+  }
+
+  function openFormationScreen(opts = {}) {
+    ui.formationReturnTo = opts.returnTo || (currentScreen !== 'formation' ? currentScreen : (ui.formationReturnTo || 'home'));
+    ui.formPendingUid = opts.pendingUid || null;
+    if (opts.focusUid) {
+      const cellIdx = state.formation.indexOf(opts.focusUid);
+      ui.formCell = cellIdx !== -1 ? cellIdx : null;
+    } else if (typeof opts.focusCell === 'number') {
+      ui.formCell = opts.focusCell;
+    } else if (opts.pickEmpty) {
+      const activeCount = state.formation.filter(Boolean).length;
+      if (activeCount < 5) {
+        const emptyIdx = state.formation.findIndex(x => x === null);
+        ui.formCell = emptyIdx !== -1 ? emptyIdx : null;
+      } else {
+        ui.formCell = null;
+      }
+    } else {
+      ui.formCell = null;
+    }
+    navigate('formation');
   }
 
   // ================= CÔNG THỨC CHỈ SỐ & THỐNG LĨNH =================
@@ -506,8 +591,9 @@
       case 'evolve':  renderEvolve(root); break;
       case 'rewards': renderRewards(root); break;
       case 'explore': renderExplore(root); break;
-      case 'detail':   renderCardDetail(root); break;
-      case 'altar':    renderAltar(root); break;
+      case 'detail':    renderCardDetail(root); break;
+      case 'formation': renderFormation(root); break;
+      case 'altar':     renderAltar(root); break;
       case 'conquest': renderConquest(root); break;
       case 'boss':     renderWorldBoss(root); break;
       case 'tower':   renderTower(root); break;
@@ -702,8 +788,8 @@
           </button>
           <button class="hub-plaque-btn" data-go="forge">
             <img src="ui/hub_forge.webp" class="hub-plaque-ico" alt="">
-            <span class="hub-plaque-lbl">RÈN ĐỒ +15</span>
-            <span class="hub-plaque-hint">🔨 ${state.hammers} Búa</span>
+            <span class="hub-plaque-lbl">GHÉP &amp; RÈN ĐỒ</span>
+            <span class="hub-plaque-hint">Ghép mảnh • 🔨${state.hammers}</span>
           </button>
           <button class="hub-plaque-btn" data-go="skins">
             <img src="ui/hub_skin.webp" class="hub-plaque-ico" alt="">
@@ -748,14 +834,31 @@
         SFX.click();
         ui.detailUid = state.squad[idx];
         ui.detailTab = 'equip';
+        ui.detailReturnTo = 'home';
         navigate('detail');
       };
     });
     root.querySelectorAll('[data-pick-slot]').forEach(el => {
-      el.onclick = () => { SFX.click(); openSquadPickerModal(+el.dataset.pickSlot); };
+      el.onclick = () => { SFX.click(); openFormationScreen({ returnTo: 'home', pickEmpty: true }); };
     });
-    document.getElementById('btn-edit-squad').onclick = () => { SFX.click(); openSquadPickerModal(0); };
-    document.getElementById('btn-edit-grid').onclick = () => { SFX.click(); openGrid6Modal(); };
+    document.getElementById('btn-edit-squad').onclick = () => {
+      SFX.click();
+      // Mở thẳng màn Xếp đội & Đổi tướng trực quan, chọn sẵn ô yếu nhất (hoặc ô đầu) để đổi nhanh 1 chạm
+      let weakestCell = null;
+      let weakestPow = Infinity;
+      state.formation.forEach((id, cIdx) => {
+        const c = id ? getCard(id) : null;
+        if (c) {
+          const p = calcCardStats(c).total.power;
+          if (p < weakestPow) { weakestPow = p; weakestCell = cIdx; }
+        }
+      });
+      openFormationScreen({ returnTo: 'home', focusCell: weakestCell });
+    };
+    document.getElementById('btn-edit-grid').onclick = () => {
+      SFX.click();
+      openFormationScreen({ returnTo: 'home' });
+    };
     document.getElementById('btn-pick-spells').onclick = () => { SFX.click(); openSpellPickerModal(); };
     document.getElementById('btn-open-syn').onclick = () => { SFX.click(); openSynergyModal(); };
     document.getElementById('btn-claim-afk').onclick = () => { claimAfkChest(); };
@@ -772,127 +875,485 @@
           ui.detailTab = 'equip';
         } else if (target === 'forge') {
           ui.forgeCardUid = state.squad[0] || state.cards[0]?.uid;
+          ui.forgeTab = 'craft';
         }
         navigate(target);
       };
     });
   }
 
-  // Modal Đổi Tướng vào 5 ô Đội Hình (có kiểm tra trần Vương Miện Thống Lĩnh!)
-  function openSquadPickerModal(slotIndex) {
+  // ================= 1B. MÀN HÌNH XẾP ĐỘI HÌNH 6 Ô & ĐỔI TƯỚNG HỢP NHẤT TRỰC QUAN =================
+  function autoDeployBestSquad() {
     const maxCost = getMaxLeadership();
-    let html = `
-      <div class="sec-head" style="margin-bottom:8px">
-        <span class="sec-title">Chọn Tướng cho Ô ${slotIndex === 0 ? '1 (ĐỘI TRƯỞNG 👑)' : (slotIndex + 1)}</span>
-        <button class="back-btn" id="mdl-close">Đóng</button>
+    const sorted = state.cards
+      .slice()
+      .sort((a, b) => calcCardStats(b).total.power - calcCardStats(a).total.power || b.rarity - a.rarity || b.lv - a.lv);
+
+    const chosen = [];
+    const usedHeroIds = new Set();
+    let totalCost = 0;
+
+    // Ưu tiên 5 tướng khác nhau mạnh nhất vừa trần Thống Lĩnh để tối ưu Kích Hệ & Duyên Phận
+    for (const c of sorted) {
+      if (chosen.length >= 5) break;
+      if (usedHeroIds.has(c.heroId)) continue;
+      const cost = getCardCost(c);
+      if (totalCost + cost <= maxCost || chosen.length === 0) {
+        chosen.push(c);
+        usedHeroIds.add(c.heroId);
+        totalCost += cost;
+      }
+    }
+    // Nếu chưa đủ 5 thẻ và còn dư Thống Lĩnh thì lấp thêm thẻ trùng (nếu có)
+    for (const c of sorted) {
+      if (chosen.length >= 5) break;
+      if (chosen.some(x => x.uid === c.uid)) continue;
+      const cost = getCardCost(c);
+      if (totalCost + cost <= maxCost) {
+        chosen.push(c);
+        totalCost += cost;
+      }
+    }
+
+    if (!chosen.length) return;
+
+    const frontList = [];
+    const backList = [];
+    chosen.forEach(c => {
+      const h = getHero(c.heroId);
+      if (h.role === 'tank' || h.role === 'warrior') frontList.push(c);
+      else backList.push(c);
+    });
+
+    const newForm = [null, null, null, null, null, null];
+    const frontSlots = [1, 0, 2]; // Ưu tiên chính giữa Hàng Trước chắn trực diện
+    const backSlots  = [4, 3, 5]; // Ưu tiên chính giữa Hàng Sau
+
+    const overflow = [];
+    frontList.forEach((c, idx) => {
+      if (idx < 3) newForm[frontSlots[idx]] = c.uid;
+      else overflow.push(c);
+    });
+    backList.forEach((c, idx) => {
+      if (idx < 3) newForm[backSlots[idx]] = c.uid;
+      else overflow.push(c);
+    });
+    overflow.forEach(c => {
+      const openIdx = newForm.findIndex(x => x === null);
+      if (openIdx !== -1) newForm[openIdx] = c.uid;
+    });
+
+    // Chọn tướng phẩm & lực chiến cao nhất làm Đội Trưởng
+    const bestLeader = chosen[0].uid;
+    state.formation = newForm;
+    rebuildSquadFromFormation(bestLeader);
+    ui.formCell = null;
+    ui.formPendingUid = null;
+    saveGame();
+    toast(`⚡ Đã tự động xếp ${chosen.length} tướng mạnh nhất (👑 ${getSquadCost()}/${maxCost})!`);
+    renderScreen();
+  }
+
+  function renderFormation(root) {
+    const maxCost = getMaxLeadership();
+    const curCost = getSquadCost();
+    const activeUids = state.formation.filter(Boolean);
+    const activeCount = activeUids.length;
+    const leaderUid = state.squad[0] || null;
+    const leaderCard = leaderUid ? getCard(leaderUid) : null;
+    const leaderHero = leaderCard ? getHero(leaderCard.heroId) : null;
+    const syn = calcSquadSynergies();
+
+    if (ui.formPendingUid && (!getCard(ui.formPendingUid) || state.formation.includes(ui.formPendingUid))) {
+      ui.formPendingUid = null;
+    }
+    if (typeof ui.formCell === 'number' && (ui.formCell < 0 || ui.formCell > 5)) {
+      ui.formCell = null;
+    }
+
+    const posLabel = (idx) => (idx < 3 ? `Trước ${idx + 1}` : `Sau ${idx - 2}`);
+    const selCell = typeof ui.formCell === 'number' ? ui.formCell : null;
+    const selCard = selCell !== null && state.formation[selCell] ? getCard(state.formation[selCell]) : null;
+    const selHero = selCard ? getHero(selCard.heroId) : null;
+    const pendingCard = ui.formPendingUid ? getCard(ui.formPendingUid) : null;
+    const pendingHero = pendingCard ? getHero(pendingCard.heroId) : null;
+
+    let guideText = '👆 <b>Chạm 2 ô</b> trên bàn cờ để đổi chỗ, hoặc <b>chạm 1 ô rồi chọn tướng bên dưới</b> để thay vào!';
+    let guideActive = false;
+    if (pendingCard && pendingHero) {
+      guideActive = true;
+      guideText = `✦ Đang cầm <b style="color:#38bdf8">${pendingHero.name}</b> (👑${getCardCost(pendingCard)}) — Chạm vào <b>1 tướng trên bàn cờ 6 ô</b> để thay thế!`;
+    } else if (selCell !== null && selCard && selHero) {
+      guideActive = true;
+      guideText = `✦ Đang chọn <b>[${posLabel(selCell)}: ${selHero.name}]</b> — Chạm <b>ô khác</b> để đổi chỗ, hoặc chọn <b>tướng bên dưới</b> để thay!`;
+    } else if (selCell !== null && !selCard) {
+      guideActive = true;
+      guideText = activeCount < 5
+        ? `✦ Đang chọn <b>[${posLabel(selCell)} (Trống)]</b> — Chạm tướng bên dưới để đưa vào ô này, hoặc chạm tướng trên bàn cờ để dời sang!`
+        : `✦ <b>[${posLabel(selCell)}]</b> là Ô Trống Chiến Thuật (đội tối đa 5/5 tướng) — Chạm 1 tướng trên bàn cờ để dời sang ô này!`;
+    }
+
+    const renderCellHTML = (idx) => {
+      const uidInCell = state.formation[idx];
+      const c = uidInCell ? getCard(uidInCell) : null;
+      const h = c ? getHero(c.heroId) : null;
+      const rar = c ? D.RARITIES[c.rarity] : null;
+      const isLead = c && c.uid === leaderUid;
+      const isSel = selCell === idx;
+      const isPendingTarget = !!(pendingCard && c);
+      return `
+        <div class="form-cell ${c ? 'has-hero' : ''} ${isSel ? 'is-selected' : ''} ${isPendingTarget ? 'is-pending-target' : ''}" data-form-cell="${idx}">
+          ${isSel ? `<span class="form-cell-sel-pill">${c ? '⇄ ĐANG CHỌN' : '✦ Ô ĐANG CHỌN'}</span>` : ''}
+          <span class="form-cell-pos">${posLabel(idx)}</span>
+          ${isLead ? `<span class="form-cell-lead-tag">👑 Đ.Trưởng</span>` : ''}
+          ${c ? `
+            ${ART.renderCardHTML(c, { leader: isLead })}
+            <div class="form-cell-name" style="color:${rar.color}">${h.name}</div>
+          ` : `
+            <div class="form-empty-inner">
+              <div class="form-empty-plus">${activeCount < 5 ? '+' : '⇄'}</div>
+              <div class="form-empty-txt">${activeCount < 5 ? 'Ô trống<br>Thêm tướng' : 'Ô trống<br>chiến thuật'}</div>
+            </div>
+          `}
+        </div>
+      `;
+    };
+
+    const frontRowHTML = [0, 1, 2].map(renderCellHTML).join('');
+    const backRowHTML  = [3, 4, 5].map(renderCellHTML).join('');
+
+    const synHTML = syn.active.length
+      ? syn.active.map(s => `<span class="syn-chip ${s.type === 'bond' ? 'bond' : ''}">${s.type === 'bond' ? '💞' : '✦'} ${s.name}</span>`).join('')
+      : `<span style="font-size:10px;color:#94a3b8">✦ Hào quang Đội trưởng: <b style="color:#fde68a">${leaderHero ? leaderHero.leader.desc : 'Chưa có'}</b> (Chạm xem Kích Hệ &raquo;)</span>`;
+
+    const selectedBarHTML = (selCard && selHero) ? `
+      <div class="form-selected-bar">
+        <div class="form-sel-info">
+          <span><b style="color:${D.RARITIES[selCard.rarity].color}">${selHero.name}</b> • ${D.CLASSES[selHero.role].name} • LV.${selCard.lv}</span>
+          <span style="color:#fde047;font-weight:800">👑 ${getCardCost(selCard)} • 👊 ${fmtNum(calcCardStats(selCard).total.power)}</span>
+        </div>
+        <div class="form-sel-aura">${ART.ico('crown', 12)} <b>Đội trưởng:</b> ${selHero.leader.desc}</div>
+        <div class="form-sel-actions">
+          <button class="form-act-btn lead-btn ${selCard.uid === leaderUid ? 'is-current' : ''}" id="form-btn-lead">
+            ${selCard.uid === leaderUid ? '👑 Đang là Đ.Trưởng' : '👑 Đặt Đội Trưởng'}
+          </button>
+          <button class="form-act-btn" id="form-btn-detail">🔍 Xem &amp; Lắp Đồ</button>
+          <button class="form-act-btn danger-btn" id="form-btn-remove">✖ Tháo Ra</button>
+        </div>
       </div>
-      <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;display:flex;justify-content:space-between">
-        <span>Đang dùng: <b>👑 ${getSquadCost()}/${maxCost}</b></span>
-        <span>Bấm vào thẻ bên dưới để đưa vào ô</span>
-      </div>
-      <div style="display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap">
-        ${[0,1,2,3,4].map(i => `<button class="mini-act-btn" data-switch-slot="${i}" style="${i===slotIndex?'background:#d4b06a;color:#000':''}">${i===0?'👑 Đ.Trưởng':'Ô '+(i+1)}</button>`).join('')}
-        ${slotIndex > 0 && state.squad[slotIndex] ? `<button class="mini-act-btn" id="btn-remove-slot" style="border-color:#ef4444;color:#fca5a5">Bỏ khỏi đội</button>` : ''}
-      </div>
-      <div class="card-roster-grid">
-        ${state.cards.slice().sort((a,b) => b.rarity - a.rarity || b.lv - a.lv).map(c => {
-          const inSlot = state.squad.indexOf(c.uid);
-          return `<div data-choose-card="${c.uid}" style="position:relative">
-            ${ART.renderCardHTML(c, { showName: true, selected: inSlot === slotIndex, leader: inSlot === 0 })}
-            <div style="font-size:9px;text-align:center;color:#fde047">👑 ${getCardCost(c)} ${inSlot !== -1 ? `(Ô ${inSlot+1})` : ''}</div>
-          </div>`;
-        }).join('')}
+    ` : '';
+
+    const roleTabs = [
+      { id: 'all',     lbl: `Tất cả (${state.cards.length})` },
+      { id: 'tank',    lbl: '🛡️ Đỡ Đòn' },
+      { id: 'warrior', lbl: '⚔️ Đấu Sĩ' },
+      { id: 'archer',  lbl: '🏹 Xạ Thủ' },
+      { id: 'mage',    lbl: '🪄 Pháp Sư' },
+      { id: 'support', lbl: '➕ Hỗ Trợ' }
+    ];
+
+    const filteredCards = state.cards
+      .filter(c => ui.formRoleFilter === 'all' || getHero(c.heroId).role === ui.formRoleFilter)
+      .slice()
+      .sort((a, b) => {
+        const aIn = state.formation.indexOf(a.uid) !== -1 ? 1 : 0;
+        const bIn = state.formation.indexOf(b.uid) !== -1 ? 1 : 0;
+        if (aIn !== bIn) return bIn - aIn;
+        return calcCardStats(b).total.power - calcCardStats(a).total.power || b.rarity - a.rarity || b.lv - a.lv;
+      });
+
+    // Tính chi phí Thống Lĩnh của ô đang nhắm thay thế để báo màu đỏ nếu vượt trần
+    const replacedCost = selCard ? getCardCost(selCard) : 0;
+
+    const rosterHTML = filteredCards.map(c => {
+      const bCell = state.formation.indexOf(c.uid);
+      const inBoard = bCell !== -1;
+      const isLead = c.uid === leaderUid;
+      const isPicked = ui.formPendingUid === c.uid || (selCard && selCard.uid === c.uid);
+      const cost = getCardCost(c);
+      const projectedCost = inBoard ? curCost : (curCost - replacedCost + cost);
+      const overCap = !inBoard && (selCard || activeCount < 5) && projectedCost > maxCost;
+
+      return `
+        <div class="form-roster-item ${inBoard ? 'in-board' : ''} ${isPicked ? 'is-picked' : ''}" data-form-pick="${c.uid}">
+          ${inBoard ? `<span class="form-deployed-ribbon ${isLead ? 'is-lead' : ''}">${isLead ? '👑 Đ.Trưởng' : posLabel(bCell)}</span>` : ''}
+          ${ART.renderCardHTML(c, { showName: true, leader: isLead, selected: isPicked })}
+          <div class="form-roster-meta ${overCap ? 'over-cap' : ''}">
+            <span>👑 ${cost}</span>
+            <span>•</span>
+            <span>👊 ${fmtNum(calcCardStats(c).total.power)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    root.innerHTML = `
+      <div class="form-screen">
+        <div class="sec-head" style="margin-bottom:0">
+          <span class="sec-title">♟️ ĐỘI HÌNH &amp; BÀN CỜ 6 Ô</span>
+          <button class="back-btn" id="form-done-btn" style="background:linear-gradient(180deg,#d4b06a,#9a7332);color:#0b0b0d;border-color:#fef08a;font-weight:900">✓ Xong</button>
+        </div>
+
+        <div class="form-metrics-bar">
+          <div class="form-metrics-left">
+            <span>Ra trận: <b>${activeCount}/5</b></span>
+            <span>${ART.ico('crown', 13)} <b>${curCost}/${maxCost}</b></span>
+            <span>${ART.ico('fist', 13)} <b>${fmtNum(calcSquadPower())}</b></span>
+          </div>
+          <button class="form-auto-btn" id="btn-form-auto">⚡ Xếp Nhanh</button>
+        </div>
+
+        <div class="form-guide-banner ${guideActive ? 'is-active' : ''}">
+          <span style="flex:1">${guideText}</span>
+          ${(selCell !== null || pendingCard) ? `<button class="mini-act-btn" id="form-cancel-sel" style="padding:2px 7px;font-size:9.5px">Bỏ chọn</button>` : ''}
+        </div>
+
+        <div class="form-stage-box">
+          <div class="form-enemy-dir">▲ HƯỚNG ĐỐI DIỆN ĐỘI ĐỊCH ▲</div>
+          <div class="form-row-head">
+            <span>🛡️ HÀNG TRƯỚC (Chắn đòn trực diện)</span>
+            <span class="sub">Đỡ Đòn • Đấu Sĩ</span>
+          </div>
+          <div class="form-grid3">${frontRowHTML}</div>
+
+          <div class="form-row-head">
+            <span>🏹 HÀNG SAU (Xả sát thương &amp; Hồi máu)</span>
+            <span class="sub">Xạ Thủ • Pháp Sư • Hỗ Trợ</span>
+          </div>
+          <div class="form-grid3">${backRowHTML}</div>
+        </div>
+
+        ${selectedBarHTML}
+
+        <div class="synergy-strip" id="form-open-syn" style="margin:0">${synHTML}</div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
+          <span style="font-size:11px;font-weight:900;color:var(--gold-bright)">🎒 KHO TƯỚNG ĐỂ ĐỔI VÀO TRẬN</span>
+          <span style="font-size:9.5px;color:#94a3b8">Chạm thẻ để đưa vào / đổi chỗ</span>
+        </div>
+
+        <div class="form-filter-row">
+          ${roleTabs.map(rt => `<button class="form-role-pill ${ui.formRoleFilter === rt.id ? 'active' : ''}" data-form-role="${rt.id}">${rt.lbl}</button>`).join('')}
+        </div>
+
+        <div class="form-roster-grid">
+          ${rosterHTML || '<div style="grid-column:1/-1;text-align:center;color:#94a3b8;font-size:11px;padding:18px 0">Chưa có tướng thuộc hệ này trong túi đồ.</div>'}
+        </div>
       </div>
     `;
-    openModal(html);
-    document.getElementById('mdl-close').onclick = closeModal;
-    document.querySelectorAll('[data-switch-slot]').forEach(b => {
-      b.onclick = () => { SFX.click(); openSquadPickerModal(+b.dataset.switchSlot); };
-    });
-    const rmBtn = document.getElementById('btn-remove-slot');
-    if (rmBtn) {
-      rmBtn.onclick = () => {
-        state.squad[slotIndex] = null;
-        syncFormationWithSquad();
-        saveGame();
-        closeModal();
+
+    document.getElementById('form-done-btn').onclick = () => {
+      ui.formCell = null;
+      ui.formPendingUid = null;
+      navigate(ui.formationReturnTo || 'home');
+    };
+    document.getElementById('btn-form-auto').onclick = () => autoDeployBestSquad();
+    document.getElementById('form-open-syn').onclick = () => openSynergyModal();
+
+    const cancelBtn = document.getElementById('form-cancel-sel');
+    if (cancelBtn) {
+      cancelBtn.onclick = () => {
+        ui.formCell = null;
+        ui.formPendingUid = null;
         renderScreen();
       };
     }
-    document.querySelectorAll('[data-choose-card]').forEach(el => {
-      el.onclick = () => {
-        const pickUid = el.dataset.chooseCard;
-        const existingIdx = state.squad.indexOf(pickUid);
-        const cloneSquad = state.squad.slice();
-        if (existingIdx !== -1) {
-          // Hoán đổi vị trí trong squad
-          const tmp = cloneSquad[slotIndex];
-          cloneSquad[slotIndex] = pickUid;
-          cloneSquad[existingIdx] = tmp;
-        } else {
-          cloneSquad[slotIndex] = pickUid;
-        }
-        // Kiểm tra Vương miện Thống Lĩnh
-        const newCost = cloneSquad.reduce((s, id) => s + (id && getCard(id) ? getCardCost(getCard(id)) : 0), 0);
-        if (newCost > maxCost) {
-          toast(`⚠️ Vượt trần Thống Lĩnh (👑 ${newCost}/${maxCost})! Hãy cày cấp tài khoản!`);
+
+    root.querySelectorAll('[data-form-role]').forEach(btn => {
+      btn.onclick = () => {
+        ui.formRoleFilter = btn.dataset.formRole;
+        renderScreen();
+      };
+    });
+
+    const leadBtn = document.getElementById('form-btn-lead');
+    if (leadBtn && selCard) {
+      leadBtn.onclick = () => {
+        if (selCard.uid === leaderUid) {
+          toast(`👑 ${selHero.name} đang là Đội Trưởng rồi!`);
           return;
         }
-        SFX.click();
-        state.squad = cloneSquad;
-        syncFormationWithSquad();
+        rebuildSquadFromFormation(selCard.uid);
         saveGame();
-        closeModal();
+        toast(`👑 Đã đặt ${selHero.name} làm Đội Trưởng (${selHero.leader.name})!`);
+        renderScreen();
+      };
+    }
+
+    const detBtn = document.getElementById('form-btn-detail');
+    if (detBtn && selCard) {
+      detBtn.onclick = () => {
+        ui.detailUid = selCard.uid;
+        ui.detailTab = 'equip';
+        ui.detailReturnTo = 'formation';
+        navigate('detail');
+      };
+    }
+
+    const rmBtn = document.getElementById('form-btn-remove');
+    if (rmBtn && selCard && selCell !== null) {
+      rmBtn.onclick = () => {
+        if (activeCount <= 1) {
+          toast('⚠️ Đội hình cần giữ ít nhất 1 tướng ra trận!');
+          return;
+        }
+        state.formation[selCell] = null;
+        rebuildSquadFromFormation();
+        ui.formCell = null;
+        saveGame();
+        toast(`Đã tháo ${selHero.name} về kho dự bị.`);
+        renderScreen();
+      };
+    }
+
+    // Tương tác 6 ô trên bàn cờ 2x3
+    root.querySelectorAll('[data-form-cell]').forEach(cellEl => {
+      cellEl.onclick = () => {
+        const idx = +cellEl.dataset.formCell;
+        const targetUid = state.formation[idx];
+        const targetCard = targetUid ? getCard(targetUid) : null;
+
+        // Trường hợp 1: Đang cầm 1 tướng từ kho dưới chờ chọn ô trên bàn cờ để thay thế
+        if (pendingCard) {
+          if (!targetCard && activeCount >= 5) {
+            toast('⚠️ Đội tối đa 5 tướng trên 6 ô! Hãy chạm vào 1 trong 5 tướng đang có mặt trên bàn cờ để thay thế!');
+            return;
+          }
+          const newCost = curCost - (targetCard ? getCardCost(targetCard) : 0) + getCardCost(pendingCard);
+          if (newCost > maxCost) {
+            toast(`⚠️ Vượt trần Thống Lĩnh (👑 ${newCost}/${maxCost})! Hãy tháo bớt tướng hoặc cày cấp tài khoản!`);
+            return;
+          }
+          const wasLead = targetCard && targetCard.uid === leaderUid;
+          state.formation[idx] = pendingCard.uid;
+          rebuildSquadFromFormation(wasLead ? pendingCard.uid : leaderUid);
+          ui.formPendingUid = null;
+          ui.formCell = idx;
+          saveGame();
+          toast(`✅ Đã đưa ${pendingHero.name} vào ô ${posLabel(idx)}!`);
+          renderScreen();
+          return;
+        }
+
+        // Trường hợp 2: Chưa chọn ô nào -> Chọn ô này
+        if (selCell === null) {
+          ui.formCell = idx;
+          renderScreen();
+          return;
+        }
+
+        // Chạm lại chính ô đang chọn -> Bỏ chọn
+        if (selCell === idx) {
+          ui.formCell = null;
+          renderScreen();
+          return;
+        }
+
+        // Trường hợp 3: Đã chọn 1 ô trên bàn cờ -> Đổi chỗ 2 ô ngay lập tức!
+        if (!state.formation[selCell] && !state.formation[idx]) {
+          ui.formCell = idx;
+          renderScreen();
+          return;
+        }
+        const tmp = state.formation[selCell];
+        state.formation[selCell] = state.formation[idx];
+        state.formation[idx] = tmp;
+        ui.formCell = null;
+        saveGame();
+        renderScreen();
+      };
+    });
+
+    // Tương tác chạm vào thẻ tướng trong Kho Tướng bên dưới
+    root.querySelectorAll('[data-form-pick]').forEach(itemEl => {
+      itemEl.onclick = () => {
+        const pickUid = itemEl.dataset.formPick;
+        const pickCard = getCard(pickUid);
+        if (!pickCard) return;
+        const pickHero = getHero(pickCard.heroId);
+        const existingBoardIdx = state.formation.indexOf(pickUid);
+
+        // Nếu thẻ này đã nằm trên bàn cờ 6 ô
+        if (existingBoardIdx !== -1) {
+          ui.formPendingUid = null;
+          if (selCell !== null && selCell !== existingBoardIdx) {
+            const tmp = state.formation[selCell];
+            state.formation[selCell] = state.formation[existingBoardIdx];
+            state.formation[existingBoardIdx] = tmp;
+            ui.formCell = null;
+            saveGame();
+            toast(`⇄ Đã đổi vị trí ${pickHero.name} sang ô ${posLabel(selCell)}!`);
+          } else {
+            ui.formCell = selCell === existingBoardIdx ? null : existingBoardIdx;
+          }
+          renderScreen();
+          return;
+        }
+
+        // Thẻ dự bị chưa nằm trên bàn cờ:
+        // Nhánh A: Đang chọn sẵn 1 ô trên bàn cờ (có tướng hoặc ô trống khi đội < 5 tướng)
+        if (selCell !== null && (selCard || activeCount < 5)) {
+          const oldCard = selCard;
+          const newCost = curCost - (oldCard ? getCardCost(oldCard) : 0) + getCardCost(pickCard);
+          if (newCost > maxCost) {
+            toast(`⚠️ Vượt trần Thống Lĩnh (👑 ${newCost}/${maxCost})! Hãy chọn tướng ít Vương Miện hơn hoặc tăng cấp!`);
+            return;
+          }
+          const wasLead = oldCard && oldCard.uid === leaderUid;
+          state.formation[selCell] = pickCard.uid;
+          rebuildSquadFromFormation(wasLead ? pickCard.uid : leaderUid);
+          ui.formPendingUid = null;
+          saveGame();
+          toast(oldCard
+            ? `✅ Đã thay ${getHero(oldCard.heroId).name} bằng ${pickHero.name} tại ô ${posLabel(selCell)}!`
+            : `✅ Đã đặt ${pickHero.name} vào ô ${posLabel(selCell)}!`);
+          renderScreen();
+          return;
+        }
+
+        // Nhánh B: Chưa chọn ô nào và đội chưa đủ 5 tướng -> Tự đặt vào hàng chuẩn theo vai trò!
+        if (activeCount < 5) {
+          const newCost = curCost + getCardCost(pickCard);
+          if (newCost > maxCost) {
+            toast(`⚠️ Vượt trần Thống Lĩnh (👑 ${newCost}/${maxCost})! Hãy cày cấp tài khoản!`);
+            return;
+          }
+          const preferOrder = (pickHero.role === 'tank' || pickHero.role === 'warrior')
+            ? [1, 0, 2, 4, 3, 5]
+            : [4, 3, 5, 1, 0, 2];
+          const openIdx = preferOrder.find(i => state.formation[i] === null);
+          if (openIdx !== undefined) {
+            state.formation[openIdx] = pickCard.uid;
+            rebuildSquadFromFormation();
+            ui.formCell = openIdx;
+            ui.formPendingUid = null;
+            saveGame();
+            toast(`✅ Đã đưa ${pickHero.name} ra trận tại ô ${posLabel(openIdx)}!`);
+            renderScreen();
+            return;
+          }
+        }
+
+        // Nhánh C: Đội đã đủ 5/5 tướng và người chơi chạm thẳng vào tướng dự bị (hoặc đang chọn nhầm ô trống thứ 6)
+        if (ui.formPendingUid === pickCard.uid) {
+          ui.formPendingUid = null;
+        } else {
+          ui.formCell = null;
+          ui.formPendingUid = pickCard.uid;
+          toast(`👆 Hãy chạm vào 1 tướng trên bàn cờ 6 ô phía trên để thay bằng ${pickHero.name}!`);
+        }
         renderScreen();
       };
     });
   }
 
-  // Modal Xếp Trận 5 Thẻ trên Bàn Cờ 6 Ô (2x3)
+  // Giữ tương thích nếu nơi nào gọi hàm cũ
+  function openSquadPickerModal(slotIndex = 0) {
+    const uidAtSlot = state.squad[slotIndex];
+    openFormationScreen({ focusUid: uidAtSlot || null, pickEmpty: !uidAtSlot });
+  }
   function openGrid6Modal() {
-    let pickFrom = null;
-    function draw() {
-      const cells = state.formation.map((id, idx) => {
-        const c = id ? getCard(id) : null;
-        return `<div class="board-cell swap-hint ${pickFrom === idx ? 'swap-selected' : ''}" data-fcell="${idx}">
-          <span class="cell-num">${idx < 3 ? 'Trước ' + (idx+1) : 'Sau ' + (idx-2)}</span>
-          ${c ? ART.renderCardHTML(c, { leader: state.squad[0] === c.uid, showName: true }) : '<div style="text-align:center;font-size:10px;color:#94a3b8">Ô TRỐNG<br>(Chiến thuật)</div>'}
-        </div>`;
-      }).join('');
-
-      openModal(`
-        <div class="sec-head">
-          <span class="sec-title">♟️ Xếp Đội Hình Trên Bàn Cờ 6 Ô</span>
-          <button class="back-btn" id="mdl-close6">Xong</button>
-        </div>
-        <p style="font-size:11px;color:#cbd5e1;margin:0 0 8px">
-          Chạm vào <b>2 ô bất kỳ</b> để đổi chỗ. Đặt <b>Đỡ Đòn 🛡️ / Đấu Sĩ ⚔️</b> ở 3 ô Hàng Trước và giấu <b>Xạ Thủ 🏹 / Pháp Sư 🪄 / Hỗ Trợ ➕</b> ở Hàng Sau!
-        </p>
-        <div class="arena-stage dark-theme">
-          <div style="text-align:center;font-size:10px;color:#4ade80;margin-bottom:5px;font-weight:800">▲ HƯỚNG ĐỐI DIỆN ĐỘI ĐỊCH ▲</div>
-          <div class="board-grid6">${cells}</div>
-        </div>
-      `);
-      document.getElementById('mdl-close6').onclick = () => { closeModal(); renderScreen(); };
-      document.querySelectorAll('[data-fcell]').forEach(el => {
-        el.onclick = () => {
-          const idx = +el.dataset.fcell;
-          SFX.click();
-          if (pickFrom === null) {
-            pickFrom = idx;
-            draw();
-          } else {
-            const tmp = state.formation[pickFrom];
-            state.formation[pickFrom] = state.formation[idx];
-            state.formation[idx] = tmp;
-            pickFrom = null;
-            saveGame();
-            draw();
-          }
-        };
-      });
-    }
-    draw();
+    openFormationScreen({});
   }
 
   // ================= 2. CHI TIẾT THẺ TƯỚNG & 6 Ô TRANG BỊ MOBA =================
@@ -980,6 +1441,14 @@
       `;
     }
 
+    const inFormIdx = state.formation.indexOf(card.uid);
+    const isLeader = state.squad[0] === card.uid;
+    const deployLabel = isLeader
+      ? `👑 Đội Trưởng (${inFormIdx < 3 ? 'Trước ' + (inFormIdx + 1) : 'Sau ' + (inFormIdx - 2)}) • Đổi`
+      : inFormIdx !== -1
+      ? `♟️ Đang ở ${inFormIdx < 3 ? 'Trước ' + (inFormIdx + 1) : 'Sau ' + (inFormIdx - 2)} • Đổi vị trí`
+      : '♟️ Đưa tướng này ra trận';
+
     root.innerHTML = `
       <div class="detail-layout">
         <div class="sec-head">
@@ -988,13 +1457,15 @@
           <button class="back-btn" id="btn-back-home">Đóng</button>
         </div>
 
-        <div class="detail-card-hero">
+        <div class="detail-card-hero rar-border-${rar.code}">
           ${ART.heroPortraitSVG(hero, card.rarity, true)}
           <div class="detail-top-overlay">
-            <button class="icon-btn" id="prev-card">${ART.ico('prev', 14)}</button>
+            <span style="font-size:10px;font-weight:800;color:#cbd5e1;background:rgba(8,10,16,0.78);border:1px solid #334155;padding:2px 8px;border-radius:999px">${cls.name}</span>
             <div class="detail-stars">${stars}</div>
-            <button class="icon-btn" id="next-card">${ART.ico('next', 14)}</button>
           </div>
+          <button class="detail-nav-arrow prev" id="prev-card" title="Tướng trước">${ART.ico('prev', 15)}</button>
+          <button class="detail-nav-arrow next" id="next-card" title="Tướng tiếp">${ART.ico('next', 15)}</button>
+          <button class="detail-deploy-chip ${inFormIdx !== -1 ? 'in-squad' : ''}" id="btn-detail-formation">${deployLabel}</button>
           <div class="detail-role-big" title="${cls.name}">${ART.roleBadgeSVG(hero.role)}</div>
         </div>
 
@@ -1008,7 +1479,18 @@
       </div>
     `;
 
-    document.getElementById('btn-back-home').onclick = () => { SFX.click(); navigate('home'); };
+    document.getElementById('btn-back-home').onclick = () => {
+      SFX.click();
+      navigate(ui.detailReturnTo || 'home');
+    };
+    document.getElementById('btn-detail-formation').onclick = () => {
+      const returnDest = ui.detailReturnTo === 'bag' ? 'bag' : 'home';
+      if (inFormIdx !== -1) {
+        openFormationScreen({ returnTo: returnDest, focusCell: inFormIdx });
+      } else {
+        openFormationScreen({ returnTo: returnDest, pendingUid: card.uid });
+      }
+    };
     document.getElementById('btn-toggle-lock').onclick = () => {
       card.locked = !card.locked;
       SFX.click();
@@ -1016,7 +1498,12 @@
       renderScreen();
     };
 
-    const navList = state.squad.filter(Boolean).length ? state.squad.filter(Boolean) : state.cards.map(c => c.uid);
+    const squadActive = state.squad.filter(Boolean);
+    const allSortedUids = state.cards
+      .slice()
+      .sort((a, b) => b.rarity - a.rarity || b.lv - a.lv)
+      .map(c => c.uid);
+    const navList = (squadActive.includes(card.uid) && ui.detailReturnTo !== 'bag') ? squadActive : allSortedUids;
     const curIdx = Math.max(0, navList.indexOf(card.uid));
     document.getElementById('prev-card').onclick = () => {
       ui.detailUid = navList[(curIdx - 1 + navList.length) % navList.length];
@@ -1040,7 +1527,7 @@
     const btnEnh = document.getElementById('go-enh-this');
     if (btnEnh) btnEnh.onclick = () => { SFX.click(); ui.enhanceTargetUid = card.uid; ui.enhanceFodders = []; navigate('enhance'); };
     const btnFrg = document.getElementById('go-forge-this');
-    if (btnFrg) btnFrg.onclick = () => { SFX.click(); ui.forgeCardUid = card.uid; ui.forgeSlotIdx = 0; navigate('forge'); };
+    if (btnFrg) btnFrg.onclick = () => { SFX.click(); ui.forgeCardUid = card.uid; ui.forgeSlotIdx = 0; ui.forgeTab = 'hammer'; navigate('forge'); };
     const btnEvo = document.getElementById('go-evo-this');
     if (btnEvo) btnEvo.onclick = () => { SFX.click(); ui.evolveTargetUid = card.uid; navigate('evolve'); };
     const btnLead = document.getElementById('btn-set-leader');
@@ -1054,21 +1541,25 @@
     if (btnLead) {
       btnLead.onclick = () => {
         const idx = state.squad.indexOf(card.uid);
+        let replaceMap = null;
         if (idx === -1) {
+          const oldLead = state.squad[0];
           const newSquad = state.squad.slice();
           newSquad[0] = card.uid;
           const cost = newSquad.reduce((s, id) => s + (id && getCard(id) ? getCardCost(getCard(id)) : 0), 0);
           if (cost > getMaxLeadership()) { toast('⚠️ Vượt trần Vương Miện Thống Lĩnh!'); return; }
+          if (oldLead) replaceMap = { [oldLead]: card.uid };
           state.squad = newSquad;
         } else {
           const tmp = state.squad[0];
           state.squad[0] = card.uid;
           state.squad[idx] = tmp;
         }
-        syncFormationWithSquad();
+        syncFormationWithSquad(replaceMap);
         SFX.click();
         saveGame();
-        toast(`Đã đặt ${hero.name} làm Đội Trưởng!`);
+        toast(`👑 Đã đặt ${hero.name} làm Đội Trưởng!`);
+        renderScreen();
       };
     }
   }
@@ -1167,6 +1658,15 @@
       return parts.join(' • ');
     };
 
+    // Sắp xếp đồ hoàn chỉnh lên trước, mảnh nhỏ sơ cấp ở dưới (cả hai đều mặc được hoặc đem ghép lên đồ lớn!)
+    const sortedUniqueIds = uniqueIds.slice().sort((a, b) => {
+      const ea = getEquip(a), eb = getEquip(b);
+      return ((eb ? eb.rarity : 0) - (ea ? ea.rarity : 0));
+    });
+    const upgradeTargets = currentEq
+      ? D.EQUIPS.filter(e => Array.isArray(e.recipe) && e.recipe.includes(currentEq.id))
+      : [];
+
     openModal(`
       <div class="sec-head">
         <span class="sec-title">Ô Trang Bị #${slotIdx + 1}</span>
@@ -1181,13 +1681,23 @@
             ${currentEq.passive ? `<div style="font-size:9.5px;color:#94a3b8;margin-top:1px">${currentEq.passive}</div>` : ''}
           </div>
           <div style="display:flex;flex-direction:column;gap:4px">
-            <button class="mini-act-btn" id="btn-forge-this" style="background:var(--gold);color:#000">🔨 Rèn</button>
+            <button class="mini-act-btn" id="btn-forge-this" style="background:var(--gold);color:#000">🔨 Rèn +15</button>
             <button class="back-btn" id="btn-unequip" style="border-color:#b91c1c;color:#fca5a5;padding:3px 7px;font-size:10px">Tháo</button>
           </div>
-        </div>` : ''}
-      <div style="font-size:11px;font-weight:800;color:#94a3b8;margin:8px 0 6px">Trang bị MOBA trong Túi Đồ (${state.equipBag.length} món):</div>
-      ${uniqueIds.length === 0 ? `<div style="font-size:11.5px;color:#94a3b8;text-align:center;padding:16px">Túi chưa có trang bị rời. Hãy vượt ải <b>ĐI SĂN</b> hoặc ghé <b>CỬA HÀNG</b>!</div>` :
-        uniqueIds.map(id => {
+        </div>
+        ${upgradeTargets.length ? `
+          <div style="background:#17130a;border:1px solid #b45309;border-radius:7px;padding:6px 8px;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <span style="font-size:10px;color:#fde68a">⚒️ Món này có thể ghép lên <b>${upgradeTargets[0].name}</b>!</span>
+            <button class="mini-act-btn" id="btn-eq-jump-craft" style="background:#f59e0b;color:#000;border-color:#fef08a">Ghép Lên &raquo;</button>
+          </div>
+        ` : ''}
+      ` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:7px 0 6px">
+        <span style="font-size:11px;font-weight:800;color:#94a3b8">Kho Trang Bị &amp; Mảnh Nhỏ (${state.equipBag.length} món):</span>
+        <button class="mini-act-btn" id="btn-open-craft-from-slot" style="padding:3px 8px;font-size:10px">⚒️ Xưởng Ghép Đồ</button>
+      </div>
+      ${sortedUniqueIds.length === 0 ? `<div style="font-size:11.5px;color:#94a3b8;text-align:center;padding:16px">Túi chưa có trang bị rời. Hãy vượt ải <b>ĐI SĂN</b> nhặt mảnh nhỏ hoặc vào <b>XƯỞNG GHÉP ĐỒ</b>!</div>` :
+        sortedUniqueIds.map(id => {
           const eq = getEquip(id);
           if (!eq) return '';
           return `<div class="list-card-row">
@@ -1203,12 +1713,33 @@
     `);
 
     document.getElementById('mdl-eq-close').onclick = closeModal;
+    const goCraftSlot = document.getElementById('btn-open-craft-from-slot');
+    if (goCraftSlot) {
+      goCraftSlot.onclick = () => {
+        ui.forgeCardUid = card.uid;
+        ui.forgeSlotIdx = slotIdx;
+        ui.forgeTab = 'craft';
+        closeModal();
+        navigate('forge');
+      };
+    }
+    const jmpUp = document.getElementById('btn-eq-jump-craft');
+    if (jmpUp && upgradeTargets[0]) {
+      jmpUp.onclick = () => {
+        ui.forgeCardUid = card.uid;
+        ui.forgeSlotIdx = slotIdx;
+        ui.forgeTab = 'hammer';
+        closeModal();
+        navigate('forge');
+      };
+    }
     const fgThisBtn = document.getElementById('btn-forge-this');
     if (fgThisBtn) {
       fgThisBtn.onclick = () => {
         SFX.click();
         ui.forgeCardUid = card.uid;
         ui.forgeSlotIdx = slotIdx;
+        ui.forgeTab = 'hammer';
         closeModal();
         navigate('forge');
       };
@@ -1240,7 +1771,7 @@
     });
   }
 
-  // ================= 3. CƯỜNG HÓA THẺ BÀI (ĂN THẺ TĂNG CẤP & KỸ NĂNG) =================
+  // ================= 3. CƯỜNG HÓA THẺ BÀI (BÀN CƯỜNG HÓA TRÊN ĐẦU — KHÔNG CẦN VUỐT ĐỂ BẤM!) =================
   function renderEnhance(root) {
     let target = ui.enhanceTargetUid ? getCard(ui.enhanceTargetUid) : null;
     if (!target) { target = getCard(state.squad[0]) || state.cards[0]; ui.enhanceTargetUid = target?.uid; }
@@ -1249,7 +1780,7 @@
 
     const candidates = state.cards.filter(c =>
       c.uid !== target.uid && !c.locked && !state.squad.includes(c.uid)
-    );
+    ).sort((a, b) => a.rarity - b.rarity || a.lv - b.lv);
     ui.enhanceFodders = ui.enhanceFodders.filter(fid => candidates.some(c => c.uid === fid));
 
     let gainLv = 0, skillChance = 0, goldCost = 0;
@@ -1259,9 +1790,29 @@
       const fh = getHero(fc.heroId);
       gainLv += Math.max(1, (fc.rarity + 1) * 2 + Math.floor(fc.lv * 0.5));
       goldCost += 1200 * (fc.rarity + 1);
-      if (fh.role === tHero.role) skillChance += 35; // Cùng hệ vai trò tăng cơ hội lên cấp Kỹ năng!
+      if (fh.role === tHero.role) skillChance += 35;
     });
     skillChance = Math.min(100, skillChance);
+
+    const nextLv = Math.min(tRar.maxLv, target.lv + gainLv);
+    const curPct = Math.min(100, Math.round((target.lv / tRar.maxLv) * 100));
+    const gainPct = Math.max(0, Math.min(100 - curPct, Math.round(((nextLv - target.lv) / tRar.maxLv) * 100)));
+    const showBurst = (Date.now() - (ui.enhFxAt || 0)) < 900;
+
+    const fodderSlotsHTML = [0, 1, 2, 3, 4, 5].map(i => {
+      const fid = ui.enhanceFodders[i];
+      const fc = fid ? getCard(fid) : null;
+      const fh = fc ? getHero(fc.heroId) : null;
+      const artKey = fh ? ((state.activeSkins && state.activeSkins[fh.id]) || fh.id) : '';
+      return `
+        <div class="enh-fodder-slot ${fc ? 'filled' : ''}" data-enh-slot="${i}" title="${fh ? 'Bấm để gỡ ' + fh.name : 'Chọn thẻ phôi bên dưới'}">
+          ${fc ? `
+            <img src="heroes_cut/${artKey}.webp?v=37" alt="${fh.name}">
+            <span class="enh-fodder-rm">×</span>
+          ` : `<span style="color:#475569;font-weight:900;font-size:14px">+</span>`}
+        </div>
+      `;
+    }).join('');
 
     root.innerHTML = `
       <div class="sec-head">
@@ -1269,23 +1820,56 @@
         <button class="back-btn" id="enh-back">Về Home</button>
       </div>
 
-      <div class="list-card-row" style="border-color:#38bdf8">
-        <div style="width:68px">${ART.renderCardHTML(target)}</div>
-        <div style="flex:1">
-          <div style="font-weight:800;font-size:13px;color:${tRar.color}">${tHero.name}</div>
-          <div style="font-size:11px;margin-top:2px">Cấp hiện tại: <b>LV ${target.lv}/${tRar.maxLv}</b> ${gainLv ? `<span style="color:#4ade80">→ LV ${Math.min(tRar.maxLv, target.lv + gainLv)}</span>` : ''}</div>
-          <div style="font-size:11px">Tuyệt kỹ: <b>LV.${target.skillLv}/10</b> ${skillChance ? `<span style="color:#fde047">(+${skillChance}% lên cấp Skill!)</span>` : ''}</div>
+      <!-- BÀN CƯỜNG HÓA ĐẶT NGAY ĐẦU MÀN HÌNH (NÚT CƯỜNG HÓA LUÔN HIỆN SẴN KHÔNG CẦN VUỐT!) -->
+      <div class="enh-altar-panel">
+        <div class="enh-top-row">
+          <div class="enh-target-box ${showBurst ? 'fx-enh-burst' : ''}" id="enh-target-wrap">
+            ${showBurst ? `<span class="fx-spark-ring"></span><span class="fx-floating-pop">${ui.enhFxMsg || '⚡ THĂNG CẤP!'}</span>` : ''}
+            ${ART.renderCardHTML(target, { leader: state.squad[0] === target.uid })}
+          </div>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <div style="font-weight:900;font-size:13px;color:${tRar.color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${tHero.name}</div>
+              <button class="mini-act-btn" id="btn-change-enh-target" style="padding:3px 8px;font-size:10px;flex-shrink:0">Đổi tướng</button>
+            </div>
+            <div style="font-size:11px;margin-top:3px;color:#e2e8f0">
+              Cấp độ: <b>LV ${target.lv}/${tRar.maxLv}</b>
+              ${gainLv > 0 ? `<span style="color:#4ade80;font-weight:900"> ➜ LV ${nextLv} (+${nextLv - target.lv})</span>` : (target.lv >= tRar.maxLv ? '<span style="color:#fde047;font-weight:800"> (Đạt tối đa — Hãy Tiến Hóa!)</span>' : '')}
+            </div>
+            <div class="enh-exp-bar">
+              <div class="enh-exp-cur" style="width:${curPct}%"></div>
+              ${gainPct > 0 ? `<div class="enh-exp-gain" style="left:${curPct}%;width:${gainPct}%"></div>` : ''}
+            </div>
+            <div style="font-size:10.5px;color:#cbd5e1">
+              Tuyệt kỹ: <b>LV.${target.skillLv}/10</b>
+              ${skillChance > 0 ? `<span style="color:#fde047;font-weight:800"> (+${skillChance}% lên cấp Skill!)</span>` : `<span style="color:#94a3b8"> (Ăn thẻ cùng hệ ${D.CLASSES[tHero.role].name} +Skill)</span>`}
+            </div>
+          </div>
         </div>
-        <button class="mini-act-btn" id="btn-change-enh-target">Đổi thẻ</button>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#94a3b8;margin-bottom:4px">
+          <span>6 Ô Phôi Cường Hóa (<b style="color:#38bdf8">${ui.enhanceFodders.length}/6</b>):</span>
+          <span>${ui.enhanceFodders.length ? 'Chạm ô phôi để gỡ bớt' : 'Bấm Chọn nhanh Bot hoặc chọn thẻ dưới'}</span>
+        </div>
+        <div class="enh-slots6">${fodderSlotsHTML}</div>
+
+        <div class="enh-action-row">
+          <button class="primary-btn" id="btn-auto-fodder">
+            ${ui.enhanceFodders.length > 0 ? '↺ Chọn lại Bot' : '⚡ Chọn nhanh Bot'}
+          </button>
+          <button class="primary-btn gold-btn" id="btn-do-enhance" ${ui.enhanceFodders.length === 0 || target.lv >= tRar.maxLv ? 'disabled' : ''}>
+            ⚡ CƯỜNG HÓA NGAY ${goldCost > 0 ? `(🪙 ${fmtNum(goldCost)})` : ''}
+          </button>
+        </div>
       </div>
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px">
-        <span style="font-size:11px;color:#cbd5e1">Chọn thẻ nguyên liệu (${ui.enhanceFodders.length}/6):</span>
-        <button class="mini-act-btn" id="btn-auto-fodder">⚡ Chọn nhanh thẻ Bot</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:2px 0 6px">
+        <span style="font-size:11px;font-weight:800;color:var(--gold-bright)">🎒 Kho thẻ lẻ làm phôi (${candidates.length} thẻ)</span>
+        <span style="font-size:9.5px;color:#94a3b8">Chạm thẻ để đưa lên 6 ô phôi</span>
       </div>
 
-      ${candidates.length === 0 ? `<div style="background:#101520;border:1px dashed #334155;border-radius:8px;padding:16px;text-align:center;font-size:11.5px;color:#94a3b8;margin-bottom:10px">Không còn thẻ lẻ ngoài Đội Hình. Hãy vào <b>ĐI SĂN</b> hoặc <b>CỬA HÀNG</b> để thu thập thêm thẻ Bot nguyên liệu!</div>` : `
-        <div class="card-roster-grid" style="margin-bottom:12px">
+      ${candidates.length === 0 ? `<div style="background:#101520;border:1px dashed #334155;border-radius:8px;padding:14px;text-align:center;font-size:11.5px;color:#94a3b8">Không còn thẻ lẻ ngoài Đội Hình. Hãy vào <b>ĐI SĂN</b> hoặc <b>CỬA HÀNG</b> để thu thập thêm thẻ Bot nguyên liệu!</div>` : `
+        <div class="card-roster-grid" style="margin-bottom:8px">
           ${candidates.map(c => {
             const h = getHero(c.heroId);
             const sel = ui.enhanceFodders.includes(c.uid);
@@ -1296,10 +1880,6 @@
           }).join('')}
         </div>
       `}
-
-      <button class="primary-btn gold-btn" id="btn-do-enhance" ${ui.enhanceFodders.length === 0 || target.lv >= tRar.maxLv ? 'disabled' : ''}>
-        ⚡ CƯỜNG HÓA NGAY (🪙 ${fmtNum(goldCost)})
-      </button>
     `;
 
     document.getElementById('enh-back').onclick = () => { SFX.click(); navigate('home'); };
@@ -1311,10 +1891,23 @@
         renderScreen();
       });
     };
+    root.querySelectorAll('[data-enh-slot]').forEach(slotEl => {
+      slotEl.onclick = () => {
+        const idx = +slotEl.dataset.enhSlot;
+        if (ui.enhanceFodders[idx]) {
+          ui.enhanceFodders.splice(idx, 1);
+          renderScreen();
+        }
+      };
+    });
     document.getElementById('btn-auto-fodder').onclick = () => {
       SFX.click();
-      ui.enhanceFodders = candidates.filter(c => c.rarity <= 1).slice(0, 6).map(c => c.uid);
-      if (ui.enhanceFodders.length === 0) toast('Không có thẻ Trắng/Lục dư để chọn nhanh!');
+      const bots = candidates.filter(c => c.rarity <= 1).slice(0, 6).map(c => c.uid);
+      if (bots.length === 0) {
+        toast('Không có thẻ Trắng/Lục dư để chọn nhanh! Bạn có thể chọn tay thẻ bên dưới.');
+        return;
+      }
+      ui.enhanceFodders = bots;
       renderScreen();
     };
     root.querySelectorAll('[data-fodder]').forEach(el => {
@@ -1324,11 +1917,13 @@
         const idx = ui.enhanceFodders.indexOf(fid);
         if (idx !== -1) ui.enhanceFodders.splice(idx, 1);
         else if (ui.enhanceFodders.length < 6) ui.enhanceFodders.push(fid);
+        else toast('Đã đủ 6/6 ô phôi! Hãy bấm ⚡ CƯỜNG HÓA NGAY!');
         renderScreen();
       };
     });
     document.getElementById('btn-do-enhance').onclick = () => {
       if (state.gold < goldCost) { toast('⚠️ Không đủ Vàng!'); return; }
+      const oldLv = target.lv;
       state.gold -= goldCost;
       target.lv = Math.min(tRar.maxLv, target.lv + gainLv);
       let skillUp = false;
@@ -1339,9 +1934,11 @@
       state.cards = state.cards.filter(c => !ui.enhanceFodders.includes(c.uid));
       ui.enhanceFodders = [];
       state.quests.enhance++;
+      ui.enhFxAt = Date.now();
+      ui.enhFxMsg = skillUp ? `⚡ +${target.lv - oldLv} CẤP & +1 SKILL!` : `⚡ +${target.lv - oldLv} CẤP (LV.${target.lv})!`;
       SFX.enhanceForge(target.heroId, skillUp);
       saveGame();
-      toast(`Cường hóa lên LV ${target.lv}!${skillUp ? ' Tuyệt kỹ tăng lên LV.' + target.skillLv + '!' : ''}`);
+      toast(`⚡ Cường hóa thành công lên LV ${target.lv}!${skillUp ? ' 🌟 Tuyệt kỹ thăng lên LV.' + target.skillLv + '!' : ''}`);
       renderScreen();
     };
   }
@@ -1603,19 +2200,31 @@
     } else if (ui.bagTab === 'equips') {
       const counts = {};
       state.equipBag.forEach(id => { counts[id] = (counts[id] || 0) + 1; });
-      const keys = Object.keys(counts);
-      content = keys.length === 0
+      const keys = Object.keys(counts).sort((a, b) => {
+        const ea = getEquip(a), eb = getEquip(b);
+        return ((eb ? eb.rarity : 0) - (ea ? ea.rarity : 0));
+      });
+      content = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-size:11px;color:#cbd5e1">Ghép các <b>Mảnh trang bị nhỏ</b> thành <b>Thần Khí MOBA 3★–7★</b>!</span>
+          <button class="mini-act-btn" id="bag-go-craft" style="background:var(--gold);color:#000">⚒️ Ghép Đồ &raquo;</button>
+        </div>
+      ` + (keys.length === 0
         ? `<div style="text-align:center;color:#94a3b8;padding:24px;font-size:12px">Kho trang bị rời đang trống (đồ đã mặc trên người tướng).</div>`
         : keys.map(id => {
             const eq = getEquip(id);
+            if (!eq) return '';
+            const upTo = D.EQUIPS.find(e => Array.isArray(e.recipe) && e.recipe.includes(eq.id));
             return `<div class="list-card-row">
-              <div style="width:42px;height:42px">${ART.equipSVG(eq)}</div>
+              <div style="width:44px;height:44px;flex-shrink:0">${ART.equipSVG(eq)}</div>
               <div style="flex:1">
                 <div style="font-weight:800;font-size:12px;color:${D.RARITIES[eq.rarity].color}">${eq.name} <span style="color:#fde047">x${counts[id]}</span></div>
-                <div style="font-size:10px;color:#cbd5e1">+${eq.hp} HP • +${eq.ad} AD • +${eq.ap} AP • +${eq.arm} Giáp • +${eq.mr} KP</div>
+                <div style="font-size:10px;color:#cbd5e1">${[eq.hp?`+${eq.hp} Máu`:'', eq.ad?`+${eq.ad} Công VL`:'', eq.ap?`+${eq.ap} Phép`:'', eq.arm?`+${eq.arm} Giáp`:'', eq.mr?`+${eq.mr} KP`:''].filter(Boolean).join(' • ')}</div>
+                ${upTo ? `<div style="font-size:9.5px;color:#fbbf24;margin-top:1px">⚒️ Nguyên liệu ghép: <b>${upTo.name}</b></div>` : ''}
               </div>
+              ${upTo ? `<button class="mini-act-btn" data-bag-craft="${upTo.id}" style="font-size:10px">Ghép</button>` : ''}
             </div>`;
-          }).join('');
+          }).join(''));
     } else if (ui.bagTab === 'codex') {
       const ownedSet = new Set(state.cards.map(c => c.heroId));
       const sortedHeroes = D.HEROES.slice().sort((a, b) => b.baseRarity - a.baseRarity);
@@ -1662,6 +2271,16 @@
     `;
 
     document.getElementById('bag-back').onclick = () => { SFX.click(); navigate('home'); };
+    const bagGoCraft = document.getElementById('bag-go-craft');
+    if (bagGoCraft) bagGoCraft.onclick = () => { ui.forgeTab = 'craft'; navigate('forge'); };
+    root.querySelectorAll('[data-bag-craft]').forEach(btn => {
+      btn.onclick = () => {
+        ui.forgeTab = 'craft';
+        ui.craftTargetId = btn.dataset.bagCraft;
+        ui.craftParentStack = [];
+        navigate('forge');
+      };
+    });
     root.querySelectorAll('[data-btab]').forEach(t => {
       t.onclick = () => { SFX.click(); ui.bagTab = t.dataset.btab; renderScreen(); };
     });
@@ -1677,6 +2296,7 @@
         SFX.click();
         ui.detailUid = el.dataset.bagCard;
         ui.detailTab = 'equip';
+        ui.detailReturnTo = 'bag';
         navigate('detail');
       };
     });
@@ -1707,17 +2327,21 @@
         <span class="sec-title" style="color:${rar.color}">${hero.name} (${rar.stars}★)</span>
         <button class="back-btn" id="m-cdx-close">Đóng</button>
       </div>
-      <div style="display:flex;gap:12px;align-items:center;margin:8px 0 10px">
-        <div style="width:108px;flex-shrink:0">${ART.renderCardHTML(demoCard, { hideLv: false })}</div>
-        <div style="flex:1;font-size:11.5px;line-height:1.55">
-          <div style="font-weight:800;color:#e8c87d">${hero.title}</div>
-          <div style="color:#94a3b8;font-size:10.5px;margin-bottom:4px">Hệ ${cls.name} • Phẩm gốc: <b style="color:${rar.color}">${rar.name}</b></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;font-size:10.5px;color:#e2e8f0">
-            <span>${ART.ico('hp', 13)} Máu gốc: <b>${hero.hp}</b></span>
-            <span>${hero.ad ? `${ART.ico('ad', 13)} Công VL: <b>${hero.ad}</b>` : `${ART.ico('ap', 13)} Phép: <b>${hero.ap}</b>`}</span>
-            <span>${ART.ico('arm', 13)} Giáp: <b>${hero.arm}</b></span>
-            <span>${ART.ico('mr', 13)} K.Phép: <b>${hero.mr}</b></span>
-          </div>
+      <div class="detail-card-hero rar-border-${rar.code}" style="height:224px;margin-bottom:9px">
+        ${ART.heroPortraitSVG(hero, hero.baseRarity, true)}
+        <div class="detail-top-overlay">
+          <span style="font-size:10px;font-weight:800;color:#cbd5e1;background:rgba(8,10,16,0.78);border:1px solid #334155;padding:2px 8px;border-radius:999px">${cls.name}</span>
+          <div class="detail-stars">${ART.starRowHTML(rar.stars, 16)}</div>
+        </div>
+        <div class="detail-role-big" title="${cls.name}">${ART.roleBadgeSVG(hero.role)}</div>
+      </div>
+      <div style="font-size:11.5px;line-height:1.5;margin-bottom:8px">
+        <div style="font-weight:900;color:#e8c87d">${hero.title} • Phẩm gốc: <span style="color:${rar.color}">${rar.name}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;font-size:10.5px;color:#e2e8f0;margin-top:5px;background:#090c12;border:1px solid #1e293b;border-radius:6px;padding:6px 7px">
+          <span>${ART.ico('hp', 12)} <b>${hero.hp}</b></span>
+          <span>${hero.ad ? `${ART.ico('ad', 12)} <b>${hero.ad}</b>` : `${ART.ico('ap', 12)} <b>${hero.ap}</b>`}</span>
+          <span>${ART.ico('arm', 12)} <b>${hero.arm}</b></span>
+          <span>${ART.ico('mr', 12)} <b>${hero.mr}</b></span>
         </div>
       </div>
       <div style="background:#090c12;border:1px solid #1e293b;border-radius:7px;padding:8px;margin-bottom:7px;font-size:11px">
@@ -1729,7 +2353,7 @@
         <div style="color:#cbd5e1;margin-top:2px">${hero.leader.desc}</div>
       </div>
       <div style="display:grid;grid-template-columns:${ownedCard ? '1fr 1fr' : '1fr'};gap:8px">
-        <button class="primary-btn gold-btn" id="m-cdx-demo">Xem Chiêu & Âm Thanh</button>
+        <button class="primary-btn gold-btn" id="m-cdx-demo">Xem Chiêu &amp; Âm Thanh</button>
         ${ownedCard ? '<button class="primary-btn" id="m-cdx-open">Mở Thẻ Đang Có</button>' : ''}
       </div>
     `);
@@ -1743,6 +2367,7 @@
         closeModal();
         ui.detailUid = ownedCard.uid;
         ui.detailTab = 'equip';
+        ui.detailReturnTo = 'bag';
         navigate('detail');
       };
     }
@@ -1885,10 +2510,10 @@
         state.gems += gems;
         log.innerHTML = `<div class="list-card-row" style="border-color:#fb7185">💎 Bắt được Tín Hiệu Hiếm: Nhận <b style="color:#fda4af">+${gems} Ngọc Đỏ</b>!</div>`;
       } else if (r < 0.80) {
-        const pool = D.EQUIPS.filter(e => e.rarity <= 3);
-        const eq = pool[Math.floor(Math.random() * pool.length)];
+        const frags = D.EQUIPS.filter(e => e.isFragment);
+        const eq = frags[Math.floor(Math.random() * frags.length)];
         state.equipBag.push(eq.id);
-        log.innerHTML = `<div class="list-card-row" style="border-color:#38bdf8"><div style="width:36px;height:36px">${ART.equipSVG(eq)}</div><span>🛡️ Nhặt được trang bị <b>${eq.name}</b>!</span></div>`;
+        log.innerHTML = `<div class="list-card-row" style="border-color:#38bdf8"><div style="width:38px;height:38px">${ART.equipSVG(eq)}</div><span>🧩 Nhặt được mảnh trang bị <b>${eq.name}</b> (Dùng ghép đồ lớn tại Lò Rèn)!</span></div>`;
       } else {
         // Đụng độ đối thủ hoang dã -> Chuyển sang màn 3 nút BỎ CHẠY / QUẤT ĐÊ / THẰNG KHÁC!
         ui.pvpBonusReward = true;
@@ -1911,10 +2536,13 @@
 
     root.innerHTML = `
       <div class="sec-head">
-        <span class="sec-title">💀 ĐI SĂN PHỤ BẢN (Tiêu ⚡ Vàng)</span>
-        <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-hunt-spd" title="Bật/Tắt tốc độ đánh x2 cho Đi Ải & PvP">
-          ⏩ Tốc độ x${state.battleSpeed || 1}
-        </button>
+        <span class="sec-title">💀 ĐI SĂN PHỤ BẢN</span>
+        <div style="display:flex;gap:5px;align-items:center">
+          <button class="mini-act-btn" id="btn-hunt-form">♟️ Xếp đội</button>
+          <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-hunt-spd" title="Bật/Tắt tốc độ đánh x2 cho Đi Ải & PvP">
+            ⏩ x${state.battleSpeed || 1}
+          </button>
+        </div>
       </div>
 
       <!-- Chọn Khu vực 1..5 -->
@@ -1961,6 +2589,8 @@
     root.querySelectorAll('[data-chap]').forEach(b => {
       b.onclick = () => { SFX.click(); ui.huntChapter = +b.dataset.chap; renderScreen(); };
     });
+    const huntFormBtn = document.getElementById('btn-hunt-form');
+    if (huntFormBtn) huntFormBtn.onclick = () => openFormationScreen({ returnTo: 'hunt' });
     const huntSpdBtn = document.getElementById('btn-hunt-spd');
     if (huntSpdBtn) {
       huntSpdBtn.onclick = () => {
@@ -2104,17 +2734,24 @@
 
         <!-- 6 Ô NGƯỜI CHƠI (CHẠM ĐỂ ĐỔI VỊ TRÍ KHẮC CHẾ NGAY TẠI CHỖ!) -->
         <div class="board-grid6">${playerGrid}</div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px">
-          <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-pvp-spd" title="Bật/Tắt tốc độ đánh x2">
-            ⏩ x${state.battleSpeed || 1}
-          </button>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;margin-top:4px">
+          <div style="display:flex;gap:5px;align-items:center">
+            <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-pvp-spd" title="Bật/Tắt tốc độ đánh x2">
+              ⏩ x${state.battleSpeed || 1}
+            </button>
+            <button class="mini-act-btn" id="btn-pvp-form" style="padding:4px 8px">♟️ Đổi tướng</button>
+          </div>
           <div style="font-size:9.3px;color:#e0f2fe;text-align:right;flex:1">
-            💡 Chạm 2 ô để đổi chỗ khắc chế địch • 👊 Đội bạn: <b>${fmtNum(calcSquadPower())}</b>
+            ${ui.swapCellFrom !== null ? '<b style="color:#fde047">👆 Chạm ô thứ 2 để đổi chỗ!</b>' : `Chạm 2 ô đổi chỗ • 👊 <b>${fmtNum(calcSquadPower())}</b>`}
           </div>
         </div>
       </div>
     `;
 
+    document.getElementById('btn-pvp-form').onclick = () => {
+      ui.swapCellFrom = null;
+      openFormationScreen({ returnTo: 'pvp' });
+    };
     document.getElementById('btn-pvp-spd').onclick = () => {
       state.battleSpeed = state.battleSpeed === 2 ? 1 : 2;
       saveGame();
@@ -2128,6 +2765,9 @@
         SFX.click();
         if (ui.swapCellFrom === null) {
           ui.swapCellFrom = idx;
+          renderScreen();
+        } else if (ui.swapCellFrom === idx) {
+          ui.swapCellFrom = null;
           renderScreen();
         } else {
           const tmp = state.formation[ui.swapCellFrom];
@@ -2167,9 +2807,12 @@
     root.innerHTML = `
       <div class="sec-head">
         <span class="sec-title">⚔️ ĐẤU TRƯỜNG CHINH PHỤC</span>
-        <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-cq-spd" title="Tốc độ chiến đấu x1 / x2">
-          ⏩ Tốc độ x${state.battleSpeed || 1}
-        </button>
+        <div style="display:flex;gap:5px;align-items:center">
+          <button class="mini-act-btn" id="btn-cq-form">♟️ Xếp đội</button>
+          <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-cq-spd" title="Tốc độ chiến đấu x1 / x2">
+            ⏩ x${state.battleSpeed || 1}
+          </button>
+        </div>
       </div>
 
       <div style="font-size:11px;color:#cbd5e1;margin-bottom:9px">
@@ -2209,6 +2852,8 @@
       </div>
     `;
 
+    const cqFormBtn = document.getElementById('btn-cq-form');
+    if (cqFormBtn) cqFormBtn.onclick = () => openFormationScreen({ returnTo: 'conquest' });
     document.getElementById('btn-cq-spd').onclick = () => {
       state.battleSpeed = state.battleSpeed === 2 ? 1 : 2;
       saveGame();
@@ -2636,32 +3281,72 @@
     });
   }
 
-  // --- 4) LÒ RÈN THẦN KHÍ +1 -> +15 & NỘI TẠI ĐỒ MOBA ---
-  function renderForge(root) {
-    const candidates = state.cards.slice().sort((a, b) => {
-      const aIn = state.squad.includes(a.uid) ? 1 : 0;
-      const bIn = state.squad.includes(b.uid) ? 1 : 0;
-      return bIn - aIn || b.rarity - a.rarity || b.lv - a.lv;
-    });
-    let card = ui.forgeCardUid ? getCard(ui.forgeCardUid) : null;
-    if (!card) { card = candidates[0]; ui.forgeCardUid = card?.uid; }
-    if (!card) { navigate('home'); return; }
-    if (!Array.isArray(card.equipLvs)) card.equipLvs = [0, 0, 0, 0, 0, 0];
+  // --- 4) XƯỞNG GHÉP TRANG BỊ NHỎ -> TRANG BỊ LỚN (MOBA) & LÒ RÈN THẦN KHÍ +15 ---
+  function getEquipBagCounts() {
+    const map = {};
+    (state.equipBag || []).forEach(id => { map[id] = (map[id] || 0) + 1; });
+    return map;
+  }
 
-    let sIdx = ui.forgeSlotIdx || 0;
-    if (!card.equips[sIdx]) {
-      const firstEq = card.equips.findIndex(Boolean);
-      if (firstEq !== -1) { sIdx = firstEq; ui.forgeSlotIdx = sIdx; }
+  // Kiểm tra đủ mảnh trực tiếp trong túi để ghép ngay
+  function canDirectCraftEquip(eq, bagCounts) {
+    if (!eq || !Array.isArray(eq.recipe) || !eq.recipe.length) return false;
+    const need = {};
+    eq.recipe.forEach(cid => { need[cid] = (need[cid] || 0) + 1; });
+    return Object.keys(need).every(cid => (bagCounts[cid] || 0) >= need[cid]);
+  }
+
+  // Tính chi phí ghép thông minh kiểu shop MOBA: tự động trừ mọi mảnh nhỏ & trang bị con đã có sẵn trong túi!
+  function calcSmartCraftPlan(targetId, extraOwnedId = null) {
+    const targetEq = getEquip(targetId);
+    if (!targetEq || !Array.isArray(targetEq.recipe)) return { totalGold: 0, toConsume: [], missingFrags: [] };
+    const pool = getEquipBagCounts();
+    if (extraOwnedId) pool[extraOwnedId] = (pool[extraOwnedId] || 0) + 1;
+
+    const toConsume = [];
+    const missingFrags = [];
+    let subGold = 0;
+
+    function resolveChild(cid) {
+      if ((pool[cid] || 0) > 0) {
+        pool[cid]--;
+        toConsume.push(cid);
+        return;
+      }
+      const item = getEquip(cid);
+      if (!item) return;
+      if (Array.isArray(item.recipe) && item.recipe.length) {
+        subGold += (item.craftGold || 0);
+        item.recipe.forEach(subId => resolveChild(subId));
+      } else {
+        subGold += (item.price || 1500);
+        missingFrags.push(cid);
+      }
     }
-    const eqId = card.equips[sIdx];
-    const eq = eqId ? getEquip(eqId) : null;
-    const curLv = card.equipLvs[sIdx] || 0;
-    const nextLv = Math.min(15, curLv + 1);
-    const needHammers = Math.max(1, Math.ceil((curLv + 1) / 3));
-    const needGold = 7500 * (curLv + 1);
-    const rate = curLv < 6 ? 100 : curLv < 10 ? 85 : 70;
 
-    const fmtEqStat = (item, lv) => {
+    targetEq.recipe.forEach(cid => resolveChild(cid));
+    return {
+      totalGold: (targetEq.craftGold || 0) + subGold,
+      toConsume,
+      missingFrags
+    };
+  }
+
+  function removeOneFromEquipBag(eqId) {
+    const idx = state.equipBag.indexOf(eqId);
+    if (idx !== -1) state.equipBag.splice(idx, 1);
+  }
+
+  function renderForge(root) {
+    const tab = ui.forgeTab || 'craft';
+    const showFx = (Date.now() - (ui.forgeFxAt || 0)) < 900;
+    const bagCounts = getEquipBagCounts();
+    const fragItems = D.EQUIPS.filter(e => e.isFragment);
+    const craftableItems = D.EQUIPS.filter(e => Array.isArray(e.recipe) && e.recipe.length);
+    const totalFragsOwned = fragItems.reduce((s, f) => s + (bagCounts[f.id] || 0), 0);
+    const readyCount = craftableItems.filter(e => canDirectCraftEquip(e, bagCounts)).length;
+
+    const fmtEqStat = (item, lv = 0) => {
       const m = 1 + lv * 0.08;
       const arr = [];
       if (item.hp)  arr.push(`+${Math.round(item.hp * m)} Máu`);
@@ -2672,77 +3357,298 @@
       return arr.join(' • ');
     };
 
+    let tabBodyHTML = '';
+
+    if (tab === 'craft') {
+      let targetEq = ui.craftTargetId ? getEquip(ui.craftTargetId) : null;
+      if (!targetEq || !Array.isArray(targetEq.recipe)) {
+        const firstReady = craftableItems.find(e => canDirectCraftEquip(e, bagCounts));
+        targetEq = firstReady || craftableItems[0];
+        ui.craftTargetId = targetEq.id;
+      }
+
+      const directReady = canDirectCraftEquip(targetEq, bagCounts);
+      const smartPlan = calcSmartCraftPlan(targetEq.id);
+      const parentId = (ui.craftParentStack && ui.craftParentStack.length)
+        ? ui.craftParentStack[ui.craftParentStack.length - 1]
+        : null;
+      const parentEq = parentId ? getEquip(parentId) : null;
+
+      // Đếm số lượng từng mảnh trong công thức trực tiếp (tránh lệch khi 1 công thức cần 2 mảnh trùng)
+      const tempAvail = Object.assign({}, bagCounts);
+      const compNodesHTML = targetEq.recipe.map(cid => {
+        const comp = getEquip(cid);
+        const haveTotal = bagCounts[cid] || 0;
+        const hasThisSlot = (tempAvail[cid] || 0) > 0;
+        if (hasThisSlot) tempAvail[cid]--;
+        const canDrill = Array.isArray(comp.recipe) && comp.recipe.length > 0;
+        return `
+          <div class="craft-comp-node ${hasThisSlot ? 'has-ok' : 'is-lack'}" data-craft-node="${comp.id}">
+            <div style="width:42px;height:42px">${ART.equipSVG(comp)}</div>
+            <div style="font-size:9.8px;font-weight:800;color:${D.RARITIES[comp.rarity].color};margin-top:3px;line-height:1.2">${comp.name}</div>
+            <span class="craft-comp-cnt ${hasThisSlot ? 'ok' : 'lack'}">
+              ${hasThisSlot ? `✓ Có (${haveTotal})` : canDrill ? '⚒️ Bấm xem ghép' : `+ Mua 🪙${fmtNum(comp.price)}`}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      const branchCount = targetEq.recipe.length;
+      const branchCenters = branchCount === 2 ? [95, 225] : [58, 160, 262];
+      const branchSVG = `
+        <svg class="craft-branch-svg" viewBox="0 0 320 24" preserveAspectRatio="none">
+          <line x1="160" y1="0" x2="160" y2="11" stroke="#d4b06a" stroke-width="2.2"/>
+          <line x1="${branchCenters[0]}" y1="11" x2="${branchCenters[branchCenters.length - 1]}" y2="11" stroke="#d4b06a" stroke-width="2.2"/>
+          ${branchCenters.map(cx => `<line x1="${cx}" y1="11" x2="${cx}" y2="24" stroke="#d4b06a" stroke-width="2.2"/>`).join('')}
+        </svg>
+      `;
+
+      const tFilter = ui.craftTierFilter || 'all';
+      const filteredRecipes = craftableItems.filter(e => {
+        if (tFilter === 'ready') return canDirectCraftEquip(e, bagCounts);
+        if (tFilter === 'low')   return e.rarity <= 2;
+        if (tFilter === 'mid')   return e.rarity === 3;
+        if (tFilter === 'high')  return e.rarity >= 4;
+        return true;
+      });
+
+      tabBodyHTML = `
+        <div class="craft-tree-panel">
+          ${parentEq ? `
+            <div style="margin-bottom:6px">
+              <button class="mini-act-btn" id="btn-craft-back-parent" style="padding:3px 8px;font-size:10px;border-color:#fde047;color:#fef08a">
+                ← Quay lại công thức ${parentEq.name}
+              </button>
+            </div>
+          ` : ''}
+
+          <div class="craft-target-head">
+            <div style="width:54px;height:54px;flex-shrink:0;position:relative" class="${showFx ? 'fx-anvil-hit' : ''}">
+              ${showFx ? `<span class="fx-spark-ring"></span><span class="fx-floating-pop">${ui.forgeFxMsg || '⚒️ ĐÚC XONG!'}</span>` : ''}
+              ${ART.equipSVG(targetEq)}
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+                <span style="font-size:13px;font-weight:900;color:${D.RARITIES[targetEq.rarity].color}">${targetEq.name}</span>
+                <span style="font-size:9.5px;font-weight:800;color:#cbd5e1;background:#131b2b;padding:1px 6px;border-radius:999px;flex-shrink:0">Túi: x${bagCounts[targetEq.id] || 0}</span>
+              </div>
+              <div style="font-size:10.5px;color:#4ade80;font-weight:800;margin-top:2px">${fmtEqStat(targetEq, 0)}</div>
+              ${targetEq.passive ? `<div style="font-size:9.5px;color:#fda4af;margin-top:1px">⚡ ${targetEq.passive}</div>` : ''}
+            </div>
+          </div>
+
+          ${branchSVG}
+          <div class="craft-recipe-nodes">${compNodesHTML}</div>
+
+          ${directReady ? `
+            <button class="primary-btn gold-btn" id="btn-do-craft-eq">
+              ⚒️ GHÉP THÀNH PHẨM NGAY (🪙 ${fmtNum(targetEq.craftGold)})
+            </button>
+          ` : `
+            <div style="display:grid;grid-template-columns:1fr;gap:6px">
+              <button class="primary-btn gold-btn" id="btn-fast-craft-eq">
+                ⚡ MUA BÙ MẢNH THIẾU &amp; GHÉP NGAY (🪙 ${fmtNum(smartPlan.totalGold)})
+              </button>
+              <div style="font-size:9.5px;color:#94a3b8;text-align:center">
+                💡 Tự động trừ ${smartPlan.toConsume.length} mảnh bạn đã có sẵn trong túi • Hoặc chạm mảnh thiếu ở trên để mua/ghép lẻ!
+              </div>
+            </div>
+          `}
+        </div>
+
+        <!-- KHO 8 MẢNH TRANG BỊ NHỎ ĐANG CÓ TRONG TÚI (CHẠM ĐỂ MUA NHANH MẢNH CƠ BẢN) -->
+        <div style="background:#0a0e17;border:1px solid #263246;border-radius:8px;padding:7px 8px;margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;margin-bottom:5px">
+            <span style="font-weight:900;color:#fde68a">🧩 Mảnh Trang Bị Nhỏ Sơ Cấp (${totalFragsOwned} mảnh)</span>
+            <span style="font-size:9.2px;color:#94a3b8">Chạm mảnh để mua thêm (1.500–2.200 🪙)</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(8,1fr);gap:4px">
+            ${fragItems.map(f => {
+              const cnt = bagCounts[f.id] || 0;
+              return `
+                <div data-quick-buy-frag="${f.id}" title="${f.name} (🪙 ${fmtNum(f.price)}) — Đang có x${cnt}" style="cursor:pointer;text-align:center">
+                  <div style="aspect-ratio:1/1;opacity:${cnt > 0 ? '1' : '0.48'}">${ART.equipSVG(f)}</div>
+                  <div style="font-size:8.5px;font-weight:900;color:${cnt > 0 ? '#4ade80' : '#94a3b8'};margin-top:1px">x${cnt}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- BỘ LỌC & DANH SÁCH 16 CÔNG THỨC TRANG BỊ MOBA -->
+        <div class="form-filter-row" style="margin-bottom:7px">
+          ${[
+            { id: 'all',   lbl: `Tất cả (${craftableItems.length})` },
+            { id: 'ready', lbl: `✓ Đủ mảnh (${readyCount})` },
+            { id: 'low',   lbl: '3★–4★ Sơ/Trung' },
+            { id: 'mid',   lbl: '5★ Tím' },
+            { id: 'high',  lbl: '6★–7★ Thần Khí' }
+          ].map(p => `<button class="form-role-pill ${tFilter === p.id ? 'active' : ''}" data-craft-filter="${p.id}">${p.lbl}</button>`).join('')}
+        </div>
+
+        <div class="craft-recipe-grid">
+          ${filteredRecipes.map(item => {
+            const ready = canDirectCraftEquip(item, bagCounts);
+            const active = item.id === targetEq.id;
+            return `
+              <div class="craft-recipe-card ${active ? 'active' : ''} ${ready ? 'can-craft' : ''}" data-select-recipe="${item.id}">
+                <div style="display:flex;gap:7px;align-items:center">
+                  <div style="width:38px;height:38px;flex-shrink:0">${ART.equipSVG(item)}</div>
+                  <div style="min-width:0;flex:1">
+                    <div style="font-size:10.5px;font-weight:900;color:${D.RARITIES[item.rarity].color};line-height:1.2">${item.name}</div>
+                    <div style="font-size:8.8px;color:${ready ? '#4ade80' : '#94a3b8'};font-weight:800;margin-top:2px">
+                      ${ready ? '✓ Đủ mảnh ghép ngay!' : `Phí ghép: 🪙 ${fmtNum(item.craftGold)}`}
+                    </div>
+                  </div>
+                </div>
+                <div class="craft-mini-formula">
+                  ${item.recipe.map((cid, idx) => {
+                    const ce = getEquip(cid);
+                    return `${idx > 0 ? '<span style="color:#64748b;font-size:9px;font-weight:900">+</span>' : ''}<div style="width:22px;height:22px;opacity:${(bagCounts[cid]||0)>0?'1':'0.45'}">${ART.equipSVG(ce)}</div>`;
+                  }).join('')}
+                  <span style="color:#d4b06a;font-size:10px;font-weight:900;margin-left:auto">➜ ${D.RARITIES[item.rarity].stars}★</span>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else {
+      // TAB 2: ĐẬP BÚA RÈN CẤP +1 -> +15 & GHÉP NÂNG CẤP ĐỒ ĐANG MẶC TRÊN NGƯỜI TƯỚNG
+      const candidates = state.cards.slice().sort((a, b) => {
+        const aIn = state.squad.includes(a.uid) ? 1 : 0;
+        const bIn = state.squad.includes(b.uid) ? 1 : 0;
+        return bIn - aIn || b.rarity - a.rarity || b.lv - a.lv;
+      });
+      let card = ui.forgeCardUid ? getCard(ui.forgeCardUid) : null;
+      if (!card) { card = candidates[0]; ui.forgeCardUid = card?.uid; }
+      if (!Array.isArray(card.equipLvs)) card.equipLvs = [0, 0, 0, 0, 0, 0];
+
+      let sIdx = ui.forgeSlotIdx || 0;
+      if (!card.equips[sIdx]) {
+        const firstEq = card.equips.findIndex(Boolean);
+        if (firstEq !== -1) { sIdx = firstEq; ui.forgeSlotIdx = sIdx; }
+      }
+      const eqId = card.equips[sIdx];
+      const eq = eqId ? getEquip(eqId) : null;
+      const curLv = card.equipLvs[sIdx] || 0;
+      const nextLv = Math.min(15, curLv + 1);
+      const needHammers = Math.max(1, Math.ceil((curLv + 1) / 3));
+      const needGold = 7500 * (curLv + 1);
+      const rate = curLv < 6 ? 100 : curLv < 10 ? 85 : 70;
+      const wornUpgrades = eq ? craftableItems.filter(u => u.recipe.includes(eq.id)) : [];
+
+      tabBodyHTML = `
+        <!-- CHỌN TƯỚNG ĐANG MẶC TRANG BỊ -->
+        <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:7px">
+          ${candidates.slice(0, 12).map(c => `
+            <div data-fg-card="${c.uid}" style="width:56px;flex-shrink:0;cursor:pointer">
+              ${ART.renderCardHTML(c, { selected: c.uid === card.uid, leader: state.squad[0] === c.uid })}
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="arena-stage dark-theme" style="padding:10px;border:1.5px solid #9e7f43">
+          <div style="font-size:11px;font-weight:900;color:var(--gold-bright);margin-bottom:7px">
+            6 Ô Đồ của ${getHero(card.heroId).name} (Mỗi cấp rèn +8% chỉ số, +15 tăng +120%!):
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px">
+            ${[0,1,2,3,4,5].map(i => {
+              const e = card.equips[i] ? getEquip(card.equips[i]) : null;
+              const l = card.equipLvs[i] || 0;
+              return `<div data-fg-slot="${i}" style="aspect-ratio:1/1;border-radius:8px;border:2px solid ${i === sIdx ? '#facc15' : '#334155'};background:#0b101b;display:grid;place-items:center;cursor:pointer;padding:2px">
+                ${e ? ART.equipSVG(e, l) : '<span style="color:#475569;font-weight:900">+</span>'}
+              </div>`;
+            }).join('')}
+          </div>
+
+          ${!eq ? `
+            <div style="text-align:center;padding:14px 8px;color:#cbd5e1;font-size:11.5px">
+              Ô #${sIdx + 1} đang trống. Hãy lắp mảnh nhỏ hoặc trang bị MOBA vào để rèn!
+              <div style="margin-top:8px"><button class="primary-btn gold-btn" id="fg-go-equip">Lắp Trang Bị Cho Ô Này</button></div>
+            </div>
+          ` : `
+            <div style="background:#070a11;border:1px solid #2b3648;border-radius:8px;padding:9px;margin-bottom:9px;position:relative">
+              <div style="display:flex;gap:10px;align-items:center;margin-bottom:7px">
+                <div style="width:54px;height:54px;flex-shrink:0;position:relative" class="${showFx ? 'fx-anvil-hit' : ''}">
+                  ${showFx ? `<span class="fx-spark-ring"></span><span class="fx-floating-pop ${ui.forgeFxOk ? '' : 'fail'}">${ui.forgeFxMsg}</span>` : ''}
+                  ${ART.equipSVG(eq, curLv)}
+                </div>
+                <div style="flex:1">
+                  <div style="font-size:13px;font-weight:900;color:${D.RARITIES[eq.rarity].color}">
+                    ${eq.name} <span style="color:#fde047">+${curLv}</span> ${curLv < 15 ? `➜ <span style="color:#4ade80">+${nextLv}</span>` : '<span style="color:#f87171">(TỐI ĐA)</span>'}
+                  </div>
+                  ${eq.passive ? `<div style="font-size:10px;color:#fda4af;font-weight:700;margin-top:2px">⚡ ${eq.passive}</div>` : ''}
+                </div>
+              </div>
+              <div style="font-size:10.5px;color:#cbd5e1;line-height:1.55">
+                Hiện tại (+${curLv}): <b style="color:#e2e8f0">${fmtEqStat(eq, curLv)}</b><br>
+                ${curLv < 15 ? `Sau khi rèn (+${nextLv}): <b style="color:#4ade80">${fmtEqStat(eq, nextLv)}</b>` : '<b style="color:#fde047">✨ Thần khí đã đạt cảnh giới Cường Hóa +15 Tối Thượng!</b>'}
+              </div>
+            </div>
+
+            ${wornUpgrades.length ? `
+              <div style="background:#191308;border:1px solid #d97706;border-radius:8px;padding:7px 8px;margin-bottom:9px">
+                <div style="font-size:10px;font-weight:900;color:#fde047;margin-bottom:5px">
+                  ⬆️ GHÉP NÂNG CẤP TRỰC TIẾP TRÊN NGƯỜI TƯỚNG (GIỮ NGUYÊN CẤP +${curLv}!):
+                </div>
+                ${wornUpgrades.slice(0, 2).map(up => {
+                  const plan = calcSmartCraftPlan(up.id, eq.id);
+                  return `
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px">
+                      <div style="display:flex;align-items:center;gap:6px;min-width:0">
+                        <div style="width:30px;height:30px;flex-shrink:0">${ART.equipSVG(up, curLv)}</div>
+                        <div style="min-width:0">
+                          <div style="font-size:10.8px;font-weight:900;color:${D.RARITIES[up.rarity].color};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${up.name} ${curLv ? `+${curLv}` : ''}</div>
+                          <div style="font-size:9px;color:#4ade80">${fmtEqStat(up, curLv)}</div>
+                        </div>
+                      </div>
+                      <button class="mini-act-btn" data-upgrade-worn-eq="${up.id}" style="background:linear-gradient(180deg,#f59e0b,#b45309);color:#000;border-color:#fef08a;flex-shrink:0">
+                        ⚒️ Ghép (🪙${fmtNum(plan.totalGold)})
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+
+            ${curLv < 15 ? `
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;margin-bottom:8px">
+                <span>Chi phí: <b style="color:#fde047">🔨 ${needHammers} Búa</b> + <b style="color:#fde047">🪙 ${fmtNum(needGold)}</b></span>
+                <span>Tỉ lệ: <b style="color:#4ade80">${rate}%</b> (Không tụt cấp!)</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:7px">
+                <button class="primary-btn gold-btn" id="btn-do-forge">🔨 ĐẬP RÈN LÊN +${nextLv}</button>
+                ${rate < 100 ? `<button class="primary-btn" id="btn-safe-forge" style="border-color:#38bdf8;color:#bae6fd">🛡️ Bảo Hiểm 100% (+💎25)</button>` : `<button class="primary-btn" id="btn-change-eq">Đổi Món Khác</button>`}
+              </div>
+            ` : ''}
+          `}
+        </div>
+      `;
+    }
+
     root.innerHTML = `
       <div class="sec-head">
-        <span class="sec-title">🔨 LÒ RÈN THẦN KHÍ (+15)</span>
+        <span class="sec-title">🔨 XƯỞNG GHÉP &amp; RÈN THẦN KHÍ</span>
         <div style="display:flex;gap:5px;align-items:center">
-          <span style="font-size:11px;font-weight:900;color:#fde047">🔨 ${state.hammers} Búa</span>
+          <span style="font-size:11px;font-weight:900;color:#fde047">🔨 ${state.hammers}</span>
           <button class="mini-act-btn" id="btn-buy-hammers" title="Mua 5 Búa Rèn">+5 🔨 (💎60)</button>
           <button class="back-btn" id="fg-back">← Home</button>
         </div>
       </div>
 
-      <!-- CHỌN TƯỚNG ĐANG MẶC TRANG BỊ -->
-      <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px">
-        ${candidates.slice(0, 12).map(c => `
-          <div data-fg-card="${c.uid}" style="width:58px;flex-shrink:0;cursor:pointer">
-            ${ART.renderCardHTML(c, { selected: c.uid === card.uid, leader: state.squad[0] === c.uid })}
-          </div>
-        `).join('')}
+      <div class="sub-tabs" style="margin-bottom:8px">
+        <div class="sub-tab ${tab === 'craft' ? 'active' : ''}" data-forge-tab="craft">⚒️ GHÉP TRANG BỊ ${readyCount ? `(${readyCount})` : ''}</div>
+        <div class="sub-tab ${tab === 'hammer' ? 'active' : ''}" data-forge-tab="hammer">🔨 ĐẬP BÚA RÈN (+15)</div>
       </div>
 
-      <!-- 6 Ô TRANG BỊ CỦA TƯỚNG ĐANG CHỌN -->
-      <div class="arena-stage dark-theme" style="padding:10px;border:1.5px solid #9e7f43">
-        <div style="font-size:11.5px;font-weight:900;color:var(--gold-bright);margin-bottom:7px">
-          Chọn ô Trang Bị của ${getHero(card.heroId).name} (Mỗi cấp rèn +8% chỉ số, +15 tăng +120%!):
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px">
-          ${[0,1,2,3,4,5].map(i => {
-            const e = card.equips[i] ? getEquip(card.equips[i]) : null;
-            const l = card.equipLvs[i] || 0;
-            return `<div data-fg-slot="${i}" style="aspect-ratio:1/1;border-radius:8px;border:2px solid ${i === sIdx ? '#facc15' : '#334155'};background:#0b101b;display:grid;place-items:center;cursor:pointer;padding:2px">
-              ${e ? ART.equipSVG(e, l) : '<span style="color:#475569;font-weight:900">+</span>'}
-            </div>`;
-          }).join('')}
-        </div>
-
-        ${!eq ? `
-          <div style="text-align:center;padding:14px 8px;color:#cbd5e1;font-size:11.5px">
-            Ô #${sIdx + 1} đang trống. Hãy lắp trang bị MOBA trước khi đưa vào Lò Rèn!
-            <div style="margin-top:8px"><button class="primary-btn gold-btn" id="fg-go-equip">Lắp Trang Bị Cho Ô Này</button></div>
-          </div>
-        ` : `
-          <div style="background:#070a11;border:1px solid #2b3648;border-radius:8px;padding:9px;margin-bottom:9px">
-            <div style="display:flex;gap:10px;align-items:center;margin-bottom:7px">
-              <div style="width:52px;height:52px;flex-shrink:0">${ART.equipSVG(eq, curLv)}</div>
-              <div style="flex:1">
-                <div style="font-size:13px;font-weight:900;color:${D.RARITIES[eq.rarity].color}">
-                  ${eq.name} <span style="color:#fde047">+${curLv}</span> ${curLv < 15 ? `➜ <span style="color:#4ade80">+${nextLv}</span>` : '<span style="color:#f87171">(TỐI ĐA)</span>'}
-                </div>
-                ${eq.passive ? `<div style="font-size:10px;color:#fda4af;font-weight:700;margin-top:2px">⚡ ${eq.passive}</div>` : ''}
-              </div>
-            </div>
-            <div style="font-size:10.5px;color:#cbd5e1;line-height:1.55">
-              Hiện tại (+${curLv}): <b style="color:#e2e8f0">${fmtEqStat(eq, curLv)}</b><br>
-              ${curLv < 15 ? `Sau khi rèn (+${nextLv}): <b style="color:#4ade80">${fmtEqStat(eq, nextLv)}</b>` : '<b style="color:#fde047">✨ Thần khí đã đạt cảnh giới Cường Hóa +15 Tối Thượng!</b>'}
-            </div>
-          </div>
-
-          ${curLv < 15 ? `
-            <div style="display:flex;justify-content:space-between;font-size:11px;color:#cbd5e1;margin-bottom:8px">
-              <span>Chi phí: <b style="color:#fde047">🔨 ${needHammers} Búa</b> + <b style="color:#fde047">🪙 ${fmtNum(needGold)}</b></span>
-              <span>Tỉ lệ: <b style="color:#4ade80">${rate}%</b> (Thất bại không tụt cấp!)</span>
-            </div>
-            <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:7px">
-              <button class="primary-btn gold-btn" id="btn-do-forge">🔨 ĐẬP RÈN LÊN +${nextLv}</button>
-              ${rate < 100 ? `<button class="primary-btn" id="btn-safe-forge" style="border-color:#38bdf8;color:#bae6fd">🛡️ Bảo Hiểm 100% (+💎25)</button>` : `<button class="primary-btn" id="btn-change-eq">Đổi Món Khác</button>`}
-            </div>
-          ` : ''}
-        `}
-      </div>
+      ${tabBodyHTML}
     `;
 
     document.getElementById('fg-back').onclick = () => { SFX.click(); navigate('home'); };
+    root.querySelectorAll('[data-forge-tab]').forEach(t => {
+      t.onclick = () => { ui.forgeTab = t.dataset.forgeTab; renderScreen(); };
+    });
     document.getElementById('btn-buy-hammers').onclick = () => {
       if (state.gems < 60) { toast('⚠️ Cần 60 Ngọc Đỏ để mua gói 5 Búa Rèn!'); return; }
       state.gems -= 60;
@@ -2752,39 +3658,182 @@
       toast('🔨 Đã mua +5 Búa Rèn Thần Khí!');
       renderScreen();
     };
-    root.querySelectorAll('[data-fg-card]').forEach(el => {
-      el.onclick = () => { SFX.click(); ui.forgeCardUid = el.dataset.fgCard; renderScreen(); };
-    });
-    root.querySelectorAll('[data-fg-slot]').forEach(el => {
-      el.onclick = () => { SFX.click(); ui.forgeSlotIdx = +el.dataset.fgSlot; renderScreen(); };
-    });
-    const goEq = document.getElementById('fg-go-equip');
-    if (goEq) goEq.onclick = () => openEquipSlotModal(card, sIdx);
-    const chgEq = document.getElementById('btn-change-eq');
-    if (chgEq) chgEq.onclick = () => openEquipSlotModal(card, sIdx);
 
-    const runForge = (guaranteed) => {
-      if (state.hammers < needHammers) { toast(`⚠️ Cần ${needHammers} Búa Rèn! Hãy nhận Rương AFK, leo Tháp hoặc bấm +5 🔨!`); return; }
-      if (state.gold < needGold) { toast('⚠️ Không đủ Vàng để rèn cấp này!'); return; }
-      if (guaranteed && state.gems < 25) { toast('⚠️ Cần 25 Ngọc Đỏ để bật Bùa Bảo Hiểm 100%!'); return; }
-      state.hammers -= needHammers;
-      state.gold -= needGold;
-      if (guaranteed) state.gems -= 25;
-      const ok = guaranteed || (Math.random() * 100 < rate);
-      SFX.forgeHammer(ok);
-      if (ok) {
-        card.equipLvs[sIdx] = nextLv;
-        toast(`🔥 RÈN THÀNH CÔNG! ${eq.name} đã lên cấp +${nextLv}!`);
-      } else {
-        toast('💨 Lửa lò chưa đủ nhiệt! Trang bị được bảo toàn nguyên cấp +' + curLv + '!');
+    if (tab === 'craft') {
+      const targetEq = getEquip(ui.craftTargetId) || craftableItems[0];
+      const backParentBtn = document.getElementById('btn-craft-back-parent');
+      if (backParentBtn) {
+        backParentBtn.onclick = () => {
+          const prev = ui.craftParentStack.pop();
+          if (prev) ui.craftTargetId = prev;
+          renderScreen();
+        };
       }
-      saveGame();
-      renderScreen();
-    };
-    const btnDo = document.getElementById('btn-do-forge');
-    if (btnDo) btnDo.onclick = () => runForge(false);
-    const btnSafe = document.getElementById('btn-safe-forge');
-    if (btnSafe) btnSafe.onclick = () => runForge(true);
+
+      root.querySelectorAll('[data-select-recipe]').forEach(el => {
+        el.onclick = () => {
+          ui.craftParentStack = [];
+          ui.craftTargetId = el.dataset.selectRecipe;
+          renderScreen();
+        };
+      });
+
+      root.querySelectorAll('[data-craft-filter]').forEach(btn => {
+        btn.onclick = () => {
+          ui.craftTierFilter = btn.dataset.craftFilter;
+          renderScreen();
+        };
+      });
+
+      root.querySelectorAll('[data-quick-buy-frag]').forEach(el => {
+        el.onclick = () => {
+          const f = getEquip(el.dataset.quickBuyFrag);
+          if (!f) return;
+          if (state.gold < f.price) { toast(`⚠️ Cần ${fmtNum(f.price)} Vàng để mua mảnh ${f.name}!`); return; }
+          state.gold -= f.price;
+          state.equipBag.push(f.id);
+          saveGame();
+          toast(`🧩 Đã mua +1 mảnh ${f.name} (-🪙 ${fmtNum(f.price)})!`);
+          renderScreen();
+        };
+      });
+
+      root.querySelectorAll('[data-craft-node]').forEach(nodeEl => {
+        nodeEl.onclick = () => {
+          const comp = getEquip(nodeEl.dataset.craftNode);
+          if (!comp) return;
+          if (Array.isArray(comp.recipe) && comp.recipe.length) {
+            ui.craftParentStack = ui.craftParentStack || [];
+            ui.craftParentStack.push(targetEq.id);
+            ui.craftTargetId = comp.id;
+            renderScreen();
+          } else {
+            // Mảnh nhỏ sơ cấp: chạm để mua thêm 1 mảnh ngay tại chỗ!
+            if (state.gold < comp.price) { toast(`⚠️ Cần ${fmtNum(comp.price)} Vàng để mua mảnh ${comp.name}!`); return; }
+            state.gold -= comp.price;
+            state.equipBag.push(comp.id);
+            saveGame();
+            toast(`🧩 Đã mua mảnh ${comp.name} (-🪙 ${fmtNum(comp.price)})!`);
+            renderScreen();
+          }
+        };
+      });
+
+      const doCraftBtn = document.getElementById('btn-do-craft-eq');
+      if (doCraftBtn) {
+        doCraftBtn.onclick = () => {
+          if (!canDirectCraftEquip(targetEq, getEquipBagCounts())) return;
+          if (state.gold < targetEq.craftGold) { toast('⚠️ Không đủ Vàng phí đúc trang bị!'); return; }
+          state.gold -= targetEq.craftGold;
+          targetEq.recipe.forEach(cid => removeOneFromEquipBag(cid));
+          state.equipBag.push(targetEq.id);
+          ui.forgeFxAt = Date.now();
+          ui.forgeFxOk = true;
+          ui.forgeFxMsg = `⚒️ +1 ${targetEq.name}!`;
+          SFX.craftEquip(targetEq.rarity);
+          saveGame();
+          toast(`⚒️ Ghép thành công ${targetEq.name} vào Túi Đồ!`);
+          renderScreen();
+        };
+      }
+
+      const fastCraftBtn = document.getElementById('btn-fast-craft-eq');
+      if (fastCraftBtn) {
+        fastCraftBtn.onclick = () => {
+          const plan = calcSmartCraftPlan(targetEq.id);
+          if (state.gold < plan.totalGold) {
+            toast(`⚠️ Cần ${fmtNum(plan.totalGold)} Vàng để mua bù mảnh thiếu & đúc ${targetEq.name}!`);
+            return;
+          }
+          state.gold -= plan.totalGold;
+          plan.toConsume.forEach(cid => removeOneFromEquipBag(cid));
+          state.equipBag.push(targetEq.id);
+          ui.forgeFxAt = Date.now();
+          ui.forgeFxOk = true;
+          ui.forgeFxMsg = `⚒️ +1 ${targetEq.name}!`;
+          SFX.craftEquip(targetEq.rarity);
+          saveGame();
+          toast(`⚒️ Đã bù mảnh thiếu & đúc thành công ${targetEq.name}!`);
+          renderScreen();
+        };
+      }
+    } else {
+      const card = getCard(ui.forgeCardUid) || state.cards[0];
+      const sIdx = ui.forgeSlotIdx || 0;
+      const eq = card && card.equips[sIdx] ? getEquip(card.equips[sIdx]) : null;
+      const curLv = (card && card.equipLvs && card.equipLvs[sIdx]) || 0;
+      const nextLv = Math.min(15, curLv + 1);
+      const needHammers = Math.max(1, Math.ceil((curLv + 1) / 3));
+      const needGold = 7500 * (curLv + 1);
+      const rate = curLv < 6 ? 100 : curLv < 10 ? 85 : 70;
+
+      root.querySelectorAll('[data-fg-card]').forEach(el => {
+        el.onclick = () => { SFX.click(); ui.forgeCardUid = el.dataset.fgCard; renderScreen(); };
+      });
+      root.querySelectorAll('[data-fg-slot]').forEach(el => {
+        el.onclick = () => { SFX.click(); ui.forgeSlotIdx = +el.dataset.fgSlot; renderScreen(); };
+      });
+      const goEq = document.getElementById('fg-go-equip');
+      if (goEq && card) goEq.onclick = () => openEquipSlotModal(card, sIdx);
+      const chgEq = document.getElementById('btn-change-eq');
+      if (chgEq && card) chgEq.onclick = () => openEquipSlotModal(card, sIdx);
+
+      root.querySelectorAll('[data-upgrade-worn-eq]').forEach(btn => {
+        btn.onclick = () => {
+          if (!card || !eq) return;
+          const upEq = getEquip(btn.dataset.upgradeWornEq);
+          if (!upEq) return;
+          const plan = calcSmartCraftPlan(upEq.id, eq.id);
+          if (state.gold < plan.totalGold) {
+            toast(`⚠️ Cần ${fmtNum(plan.totalGold)} Vàng để ghép nâng cấp lên ${upEq.name}!`);
+            return;
+          }
+          state.gold -= plan.totalGold;
+          // Tiêu thụ các mảnh phụ trong túi (trừ chính món đang mặc trên ô này)
+          let skippedWorn = false;
+          plan.toConsume.forEach(cid => {
+            if (!skippedWorn && cid === eq.id) { skippedWorn = true; return; }
+            removeOneFromEquipBag(cid);
+          });
+          card.equips[sIdx] = upEq.id;
+          ui.forgeFxAt = Date.now();
+          ui.forgeFxOk = true;
+          ui.forgeFxMsg = `⬆️ LÊN ${upEq.name}!`;
+          SFX.craftEquip(upEq.rarity);
+          saveGame();
+          toast(`⚒️ Đã ghép nâng cấp lên ${upEq.name}${curLv ? ' +' + curLv : ''} ngay trên người tướng!`);
+          renderScreen();
+        };
+      });
+
+      const runForge = (guaranteed) => {
+        if (!card || !eq) return;
+        if (state.hammers < needHammers) { toast(`⚠️ Cần ${needHammers} Búa Rèn! Hãy nhận Rương AFK, leo Tháp hoặc bấm +5 🔨!`); return; }
+        if (state.gold < needGold) { toast('⚠️ Không đủ Vàng để rèn cấp này!'); return; }
+        if (guaranteed && state.gems < 25) { toast('⚠️ Cần 25 Ngọc Đỏ để bật Bùa Bảo Hiểm 100%!'); return; }
+        state.hammers -= needHammers;
+        state.gold -= needGold;
+        if (guaranteed) state.gems -= 25;
+        const ok = guaranteed || (Math.random() * 100 < rate);
+        ui.forgeFxAt = Date.now();
+        ui.forgeFxOk = ok;
+        SFX.forgeHammer(ok, nextLv);
+        if (ok) {
+          card.equipLvs[sIdx] = nextLv;
+          ui.forgeFxMsg = `🔨 LÊN +${nextLv}!`;
+          toast(`🔥 RÈN THÀNH CÔNG! ${eq.name} đã lên cấp +${nextLv}!`);
+        } else {
+          ui.forgeFxMsg = `🛡️ GIỮ +${curLv}`;
+          toast('💨 Lửa lò chưa đủ nhiệt! Trang bị được bảo toàn nguyên cấp +' + curLv + '!');
+        }
+        saveGame();
+        renderScreen();
+      };
+      const btnDo = document.getElementById('btn-do-forge');
+      if (btnDo) btnDo.onclick = () => runForge(false);
+      const btnSafe = document.getElementById('btn-safe-forge');
+      if (btnSafe) btnSafe.onclick = () => runForge(true);
+    }
   }
 
   // --- 5) KHO TRANG PHỤC THẦN THOẠI 3D (ĐỔI NGOẠI HÌNH THẺ & CUT-IN + CỘNG CHỈ SỐ) ---
@@ -3614,11 +4663,15 @@
         const droppedCard = makeCard(dropHeroId, 1, dropRar);
         state.cards.push(droppedCard);
 
-        // Tỉ lệ 55% rơi luôn Trang bị
-        let droppedEq = null;
-        if (stageData.equipDrop && Math.random() < 0.6) {
-          droppedEq = getEquip(stageData.equipDrop);
-          state.equipBag.push(droppedEq.id);
+        // 100% rơi 1–2 Mảnh Trang Bị Nhỏ Sơ Cấp (và ải Boss có thêm cơ hội rơi trang bị Lục/Lam!)
+        const fragPool = D.EQUIPS.filter(e => e.isFragment);
+        const droppedFrag = fragPool[Math.floor(Math.random() * fragPool.length)];
+        state.equipBag.push(droppedFrag.id);
+        let droppedEq = droppedFrag;
+        let droppedBonusFrag = null;
+        if (stageData.boss) {
+          droppedBonusFrag = fragPool[Math.floor(Math.random() * fragPool.length)];
+          state.equipBag.push(droppedBonusFrag.id);
         }
 
         summaryHTML = `
@@ -3631,7 +4684,7 @@
               ${ART.matSVG(chapData.matDrop)}
               <div style="font-size:9.5px;color:#4ade80;font-weight:800">x${matGain} Lõi</div>
             </div>
-            ${droppedEq ? `<div style="width:48px;text-align:center">${ART.equipSVG(droppedEq)}<div style="font-size:9px;color:#fde047">Đồ mới!</div></div>` : ''}
+            ${droppedEq ? `<div style="width:48px;text-align:center">${ART.equipSVG(droppedEq)}<div style="font-size:9px;color:#fde047">${stageData.boss ? 'x2 Mảnh!' : '+1 Mảnh!'}</div></div>` : ''}
           </div>
         `;
       } else if (b.mode === 'tower') {
@@ -3784,13 +4837,14 @@
     let bodyHTML = '';
 
     if (tab === 'shop') {
-      const filter = ui.shopEqFilter || 'all';
+      const filter = ui.shopEqFilter === 'all' ? 'frags' : (ui.shopEqFilter || 'frags');
+      const bagCounts = getEquipBagCounts();
       const equips = D.EQUIPS.filter(e => {
-        if (e.rarity < 2) return false;
-        if (filter === 'high') return e.rarity >= 4;
-        if (filter === 'mid')  return e.rarity <= 3;
-        return true;
-      }).sort((a, b) => b.rarity - a.rarity || b.price - a.price);
+        if (filter === 'frags') return !!e.isFragment;
+        if (filter === 'mid')   return !e.isFragment && e.rarity <= 3;
+        if (filter === 'high')  return !e.isFragment && e.rarity >= 4;
+        return !!e.isFragment;
+      }).sort((a, b) => a.rarity - b.rarity || a.price - b.price);
 
       const shortStat = (eq) => {
         const s = [];
@@ -3863,13 +4917,13 @@
           </div>
         </div>
 
-        <!-- PHÂN KHU 3: KHO TRANG BỊ MOBA (LƯỚI 2 CỘT TRỰC QUAN + BỘ LỌC) -->
+        <!-- PHÂN KHU 3: TIỆM MẢNH TRANG BỊ NHỎ & XƯỞNG GHÉP ĐỒ MOBA -->
         <div class="plaza-sec-lbl">
-          <span>🛡️ TIỆM TRANG BỊ MOBA</span>
+          <span>🧩 TIỆM MẢNH NHỎ &amp; GHÉP ĐỒ</span>
           <div style="display:flex;gap:4px">
-            <button class="mini-act-btn" data-eq-filter="all" style="padding:2px 7px;font-size:9.5px;${filter==='all'?'background:var(--gold);color:#000':''}">Tất cả</button>
-            <button class="mini-act-btn" data-eq-filter="high" style="padding:2px 7px;font-size:9.5px;${filter==='high'?'background:var(--gold);color:#000':''}">6★–7★</button>
-            <button class="mini-act-btn" data-eq-filter="mid" style="padding:2px 7px;font-size:9.5px;${filter==='mid'?'background:var(--gold);color:#000':''}">4★–5★</button>
+            <button class="mini-act-btn" data-eq-filter="frags" style="padding:2px 7px;font-size:9.5px;${filter==='frags'?'background:var(--gold);color:#000':''}">Mảnh nhỏ</button>
+            <button class="mini-act-btn" data-eq-filter="mid" style="padding:2px 7px;font-size:9.5px;${filter==='mid'?'background:var(--gold);color:#000':''}">Ghép 3★–5★</button>
+            <button class="mini-act-btn" data-eq-filter="high" style="padding:2px 7px;font-size:9.5px;${filter==='high'?'background:var(--gold);color:#000':''}">Ghép 6★–7★</button>
           </div>
         </div>
 
@@ -3881,10 +4935,13 @@
                 <div style="min-width:0;flex:1">
                   <div style="font-weight:900;font-size:10.8px;color:${D.RARITIES[eq.rarity].color};line-height:1.25">${eq.name}</div>
                   <div style="font-size:9.2px;color:#4ade80;margin-top:2px">${shortStat(eq)}</div>
+                  <div style="font-size:8.8px;color:#fde68a;margin-top:1px">Đang có: x${bagCounts[eq.id] || 0}</div>
                 </div>
               </div>
               ${eq.passive ? `<div style="font-size:8.8px;color:#94a3b8;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${eq.passive}</div>` : ''}
-              <button class="mini-act-btn" data-buy-eq="${eq.id}" style="justify-content:center;width:100%">🪙 ${fmtNum(eq.price)}</button>
+              ${eq.isFragment
+                ? `<button class="mini-act-btn" data-buy-eq="${eq.id}" style="justify-content:center;width:100%">🪙 Mua mảnh (${fmtNum(eq.price)})</button>`
+                : `<button class="mini-act-btn" data-shop-craft-eq="${eq.id}" style="justify-content:center;width:100%;background:rgba(212,176,106,0.18);border-color:#d4b06a;color:#fef08a">⚒️ Vào Ghép Đồ &raquo;</button>`}
             </div>
           `).join('')}
         </div>
@@ -4072,12 +5129,22 @@
       root.querySelectorAll('[data-buy-eq]').forEach(btn => {
         btn.onclick = () => {
           const eq = getEquip(btn.dataset.buyEq);
+          if (!eq) return;
           if (state.gold < eq.price) { toast('⚠️ Chưa đủ Vàng!'); return; }
           state.gold -= eq.price;
           state.equipBag.push(eq.id);
           saveGame();
-          toast(`🛡️ Đã mua ${eq.name} vào Túi Đồ!`);
-          renderHUD();
+          toast(`🧩 Đã mua mảnh ${eq.name} vào Túi Đồ!`);
+          renderScreen();
+        };
+      });
+
+      root.querySelectorAll('[data-shop-craft-eq]').forEach(btn => {
+        btn.onclick = () => {
+          ui.forgeTab = 'craft';
+          ui.craftTargetId = btn.dataset.shopCraftEq;
+          ui.craftParentStack = [];
+          navigate('forge');
         };
       });
     } else if (tab === 'top') {
