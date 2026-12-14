@@ -21,7 +21,7 @@ window.VFX = (() => {
       if (SPRITES[name]) return;
       const img = new Image();
       img.decoding = 'async';
-      img.src = `vfx/${name}.webp?v=3`;
+      img.src = `vfx/${name}.webp?v=32`;
       SPRITES[name] = img;
     });
   }
@@ -48,17 +48,31 @@ window.VFX = (() => {
     ]);
   }
 
-  // Vẽ Sprite Đồ Họa Chibi ở chế độ source-over sắc nét (giữ nguyên nét vẽ tay, viền đậm & chi tiết khối 3D!)
+  // Vẽ Sprite Tuyệt Kỹ Thần Hóa HDR 2 lớp: Lõi chi tiết sắc nét (source-over) + Hào quang Neon tự phát sáng (lighter HDR Bloom!)
   function drawSprite(ctx, name, x, y, w, h, rot = 0, alpha = 1, flipX = false) {
     const img = SPRITES[name];
     if (!img || !img.complete || !img.naturalWidth || alpha <= 0.01 || w <= 1 || h <= 1) return false;
+    const clampedA = Math.max(0, Math.min(1, alpha));
+    const sw = w * 1.15;
+    const sh = h * 1.15;
+
     ctx.save();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
     ctx.translate(x, y);
     if (rot) ctx.rotate(rot);
     if (flipX) ctx.scale(-1, 1);
-    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+
+    // Lớp 1: Thân linh thú / thần binh / pháp trận rõ nét
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = clampedA;
+    ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh);
+
+    // Lớp 2: Quầng sáng HDR Additive Bloom bùng cháy không viền trên nền tối
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = clampedA * 0.56;
+    const bw = sw * 1.08;
+    const bh = sh * 1.08;
+    ctx.drawImage(img, -bw / 2, -bh / 2, bw, bh);
+
     ctx.restore();
     return true;
   }
@@ -515,7 +529,7 @@ window.VFX = (() => {
     const banner = document.createElement('div');
     banner.className = `skill-cutin ${actor.side}`;
     banner.innerHTML = `
-      <img src="heroes_cut/${artKey}.webp" onerror="this.src='heroes/${artKey}.webp'" class="cutin-chibi-pop" alt="">
+      <img src="heroes_cut/${artKey}.webp?v=32" onerror="this.src='heroes/${artKey}.webp?v=32'" class="cutin-chibi-pop" alt="">
       <div class="cutin-txt">
         <div class="cutin-hero">${actor.hero.name} • TUYỆT KỸ</div>
         <div class="cutin-skill">${actor.hero.skill.name.toUpperCase()}!</div>

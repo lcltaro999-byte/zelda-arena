@@ -1,11 +1,11 @@
 // Do tools/release.mjs tự động ghi lại mỗi lần phát hành bản mới.
 window.APP_VERSION_INFO = {
-  webVersion: '1.3.0',
-  apkCode: 4,
-  apkName: '1.3',
+  webVersion: '1.4.0',
+  apkCode: 5,
+  apkName: '1.4',
   notes: [
-    "Thêm mục Cài đặt góc trên & Đăng nhập đồng bộ tài khoản đa game ZELDA CLOUD (Google / Tài khoản)",
-    "Đặt tên chiến binh, tua nhanh tốc độ trận đấu x2 & màn hình Load Game Dark-Fantasy mới",
-    "Gộp Cửa Hàng • Bảng TOP • Bạn Bè vào Hội Quán, tách mục Chinh Phục và hoàn thiện 60 Tướng Chibi 3D + 44 hiệu ứng tuyệt kỹ"
+    "Đại lột xác Thần Hóa HDR: Vẽ mới 100% 60 Tướng, 2 Đại Boss & 6 Trang Phục với Linh Thú Hộ Thể và Pháp Trận Cổ Ngữ",
+    "Nâng cấp trọn bộ 44 hiệu ứng Tuyệt Kỹ HDR Bloom 2 lớp tự phát sáng rực rỡ trên sân đấu",
+    "Chế tác mới 18 âm thanh đánh thường, chí mạng & tuyệt kỹ Sub-Bass đầm lực + Logo App mới Huyết Long Song Kiếm Z"
   ]
 };

@@ -168,7 +168,7 @@ window.ART = (() => {
     const artKey = skinId || (window.ACTIVE_SKINS && window.ACTIVE_SKINS[hero.id]) || hero.id;
     return `
       <div class="portrait-box rar-aura-${rar.code} ${big ? 'is-big' : ''}">
-        <img src="heroes/${artKey}.webp" onerror="this.src='heroes/${hero.id}.webp'" alt="${hero.name}" class="hero-img" loading="eager">
+        <img src="heroes/${artKey}.webp?v=32" onerror="this.src='heroes/${hero.id}.webp?v=32'" alt="${hero.name}" class="hero-img" loading="eager">
       </div>
     `;
   }
@@ -249,7 +249,7 @@ window.ART = (() => {
           </div>
           <img src="frames/frame_${rar.code}.webp" alt="" class="zcard-frame-img" style="${frameStyle(rar.code)}">
           <div class="zcard-popout-layer">
-            <img src="heroes_cut/${artKey}.webp" alt="" class="zcard-pop-img" onerror="this.style.display='none'">
+            <img src="heroes_cut/${artKey}.webp?v=32" alt="" class="zcard-pop-img" onerror="this.style.display='none'">
           </div>
 
           ${opts.leader ? `<span class="leader-crown" title="Đội Trưởng">${ico('crown', 15)}</span>` : ''}

@@ -4462,12 +4462,13 @@
 
     const urls = [
       'ui/loading_bg.webp',
+      'ui/logo_crest.webp?v=34',
       'frames/frame_white.webp', 'frames/frame_green.webp', 'frames/frame_blue.webp',
       'frames/frame_purple.webp', 'frames/frame_orange.webp', 'frames/frame_red.webp',
       'ui/elem/fire.webp', 'ui/elem/ice.webp', 'ui/elem/holy.webp', 'ui/elem/dark.webp',
       'ui/elem/wind.webp', 'ui/elem/earth.webp', 'ui/elem/lightning.webp', 'ui/elem/poison.webp',
       'ui/hub_boss.webp', 'ui/hub_tower.webp', 'ui/hub_cup.webp',
-      ...squadHeroKeys.map(k => `heroes_cut/${k}.webp`)
+      ...squadHeroKeys.map(k => `heroes_cut/${k}.webp?v=32`)
     ];
 
     let loadedCount = 0;

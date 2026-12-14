@@ -15,7 +15,12 @@ window.SFX = (() => {
     'harp_strum', 'gong_bell', 'card_riffle', 'magic_shimmer',
     // Tiếng mới tạo bằng ElevenLabs
     'elem_fire', 'elem_ice', 'elem_holy', 'elem_dark', 'elem_wind', 'elem_earth', 'elem_lightning', 'elem_poison', 'skill_heal', 'skill_shield',
-    'ui_victory', 'ui_defeat', 'ult_cast', 'ui_levelup', 'ui_summon', 'ui_forge', 'ui_coin', 'ui_evolve'
+    'ui_victory', 'ui_defeat', 'ult_cast', 'ui_levelup', 'ui_summon', 'ui_forge', 'ui_coin', 'ui_evolve',
+    // 18 Mẫu Âm Thanh Chiến Đấu Thần Hóa HDR (Sub-Bass Drop + Foley Đa Lớp + Linh Thú Gầm Thét)
+    'atk_blade_sonic', 'atk_cleave_titan', 'atk_arrow_plasma', 'atk_gun_cannon', 'atk_arcane_pulse', 'atk_venom_fang',
+    'hit_blade_rend', 'hit_armor_crunch', 'hit_frost_thunder', 'hit_crit_cataclysm',
+    'ult_timestop_drop', 'ult_dragon_storm', 'ult_lion_heavensword', 'ult_ice_phoenix',
+    'ult_demon_supernova', 'ult_blood_abyss', 'ult_inferno_titan', 'ult_celestial_sanctuary'
   ];
 
   let ctx = null;
@@ -33,7 +38,7 @@ window.SFX = (() => {
     if (typeof fetch !== 'function') return;
     SAMPLE_LIST.forEach((name) => {
       if (rawBytes[name] || decodedBuffers[name]) return;
-      fetch(`sfx/${name}.mp3`)
+      fetch(`sfx/${name}.mp3?v=32`)
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((ab) => {
           if (!ab) return;
@@ -72,30 +77,44 @@ window.SFX = (() => {
         ctx = new AC();
 
         const limiter = ctx.createDynamicsCompressor();
-        limiter.threshold.value = -6;
-        limiter.knee.value = 10;
-        limiter.ratio.value = 4;
-        limiter.attack.value = 0.003;
-        limiter.release.value = 0.12;
+        limiter.threshold.value = -5.5;
+        limiter.knee.value = 9;
+        limiter.ratio.value = 4.2;
+        limiter.attack.value = 0.002;
+        limiter.release.value = 0.11;
+
+        // Mastering EQ chuẩn Thần Hóa: Tăng lực Sub-Bass đầm ngực (85Hz) + Độ bén kim loại/sấm sét (3.1kHz)
+        const bassBoost = ctx.createBiquadFilter();
+        bassBoost.type = 'lowshelf';
+        bassBoost.frequency.value = 85;
+        bassBoost.gain.value = 3.6;
+
+        const presenceBoost = ctx.createBiquadFilter();
+        presenceBoost.type = 'peaking';
+        presenceBoost.frequency.value = 3100;
+        presenceBoost.Q.value = 0.9;
+        presenceBoost.gain.value = 2.4;
 
         const masterGain = ctx.createGain();
-        masterGain.gain.value = 1.05;
+        masterGain.gain.value = 1.08;
 
         const convolver = ctx.createConvolver();
-        convolver.buffer = buildRoomIR(ctx, 0.48, 3.4);
+        convolver.buffer = buildRoomIR(ctx, 0.54, 3.1);
         const wetGain = ctx.createGain();
-        wetGain.gain.value = 0.18;
+        wetGain.gain.value = 0.22;
 
         dryBus = ctx.createGain();
-        dryBus.gain.value = 0.96;
+        dryBus.gain.value = 0.98;
         wetBus = ctx.createGain();
         wetBus.gain.value = 1.0;
 
-        dryBus.connect(limiter);
+        dryBus.connect(bassBoost);
         wetBus.connect(convolver);
         convolver.connect(wetGain);
-        wetGain.connect(limiter);
+        wetGain.connect(bassBoost);
 
+        bassBoost.connect(presenceBoost);
+        presenceBoost.connect(limiter);
         limiter.connect(masterGain);
         masterGain.connect(ctx.destination);
 
@@ -111,7 +130,7 @@ window.SFX = (() => {
     const ab = rawBytes[name];
     if (!ab) {
       if (typeof fetch !== 'function') return Promise.resolve(null);
-      decodingPromises[name] = fetch(`sfx/${name}.mp3`)
+      decodingPromises[name] = fetch(`sfx/${name}.mp3?v=32`)
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((buf) => {
           if (!buf) return null;
@@ -556,23 +575,34 @@ window.SFX = (() => {
   function heroAttack(heroId, isUlt = false) {
     if (isUlt) {
       const db = window.GAME_DATA || window.DATA;
-      const hero = (db && db.HEROES) ? db.HEROES.find((h) => h.id === heroId) : null;
-      const vfx = (hero && hero.skill && hero.skill.vfx) ? hero.skill.vfx : 'sky_sword';
-      play('ult_cast', { vol: 0.7, maxDur: 2.2 });
+      const hero = (db && db.HEROES)
+        ? (db.HEROES.find((h) => h.id === heroId) || (db.WORLD_BOSSES || []).find((b) => b.id === heroId))
+        : null;
+      const vfx = (hero && hero.skill && hero.skill.vfx) ? hero.skill.vfx : (hero && hero.vfx ? hero.vfx : 'sky_sword');
+      // Cú dậm Sub-Bass Time-Stop Thức Tỉnh Thần Hóa + tiếng tụ chiêu đặc trưng
+      play('ult_timestop_drop', { vol: 0.92, rate: 0.98 + Math.random() * 0.05 });
       skillCastWindup(heroId, vfx);
       return;
     }
 
-    // ĐÁNH THƯỜNG BẰNG ÂM THANH FOLEY VŨ KHÍ THẬT
+    // ĐÁNH THƯỜNG THẦN HÓA HDR: Lực chém/bắn đầm ngực (Sub-Bass + Foley vũ khí + Xung nguyên tố)
+    const r = 0.96 + Math.random() * 0.09;
     switch (heroId) {
+      // 1. Kiếm Khí Cực Tốc & Lưỡi Hái Sát Thủ
       case 'phong_ba':
-      case 'anh_vu':
+      case 'song_kiem':
       case 'kiem_thanh':
+      case 'vu_nu_kiem':
+      case 'anh_vu':
       case 'dao_khach':
+      case 'bong_ma':
       case 'tho_san_moi':
       case 'nguyet_anh':
-        play('sword_slash', { vol: 0.72, rate: 1.05 + Math.random() * 0.1 });
+      case 'thoi_gian':
+        play('atk_blade_sonic', { vol: 0.90, rate: r });
         break;
+
+      // 2. Đại Kiếm / Chiến Kích / Thiết Bảng / Nộ Quyền Hạng Nặng
       case 'lu_bo':
       case 'quy_kiem':
       case 'ba_vuong':
@@ -580,129 +610,198 @@ window.SFX = (() => {
       case 'cong_ly':
       case 'trieu_van':
       case 'than_ca_sau':
-        play('sword_slash2', { vol: 0.76, rate: 0.88 + Math.random() * 0.08 });
-        break;
       case 'ngo_khong':
       case 'quyen_vuong':
       case 'hoang_tu':
       case 'thai_duong':
       case 'chien_than':
       case 'ho_ve_anh_sang':
-      case 'linh_khien':
+      case 'khi_khong_lo':
+      case 'tho_ren_lua':
       case 'nguoi_da':
-        play('staff_swing', { vol: 0.76, rate: 0.95 + Math.random() * 0.1 });
+      case 'ho_ve_rung':
+      case 'ky_si_rong':
+      case 'linh_khien':
+      case 'boss_elder_dragon':
+        play('atk_cleave_titan', { vol: 0.92, rate: r * 0.97 });
         break;
+
+      // 3. Đại Cung & Thần Tiễn Xé Gió
       case 'cung_bang':
       case 'ung_nhan':
       case 'tho_san_dem':
       case 'xa_thu_vu_tru':
-      case 'chuot_doc':
-      case 'nam_doc':
-        play('arrow_shoot', { vol: 0.76, rate: 0.98 + Math.random() * 0.1 });
-        break;
-      case 'tay_sung':
       case 'nha_tham_hiem':
+        play('atk_arrow_plasma', { vol: 0.90, rate: r });
+        break;
+
+      // 4. Hỏa Pháo / Song Súng / Tên Lửa Hạng Nặng
+      case 'tay_sung':
       case 'sung_hai_tac':
-        play('gun_shot', { vol: 0.68, rate: 1.0 + Math.random() * 0.1 });
-        break;
       case 'phao_thu':
-        play('cannon_blast', { vol: 0.65, rate: 1.15, maxDur: 0.55 });
-        break;
-      case 'hoa_vuong':
-      case 'ky_si_rong':
-      case 'ho_ly':
-        play('fire_ignite', { vol: 0.65, rate: 1.15, maxDur: 0.5 });
-        break;
-      case 'dieu_thuyen':
-      case 'phu_thuy_bang':
-        play('ice_crystal', { vol: 0.55, rate: 1.2, maxDur: 0.45 });
-        break;
+      case 'xa_thu_phao':
+      case 'nghe_si_tu_than':
       case 'nguoi_may':
-      case 'cai_nguc':
-        play('chain_rattle', { vol: 0.68, rate: 1.1, maxDur: 0.35 });
+        play('atk_gun_cannon', { vol: 0.88, rate: heroId === 'phao_thu' || heroId === 'nghe_si_tu_than' ? r * 0.90 : r });
         break;
-      case 'than_bai':
-        play('card_riffle', { vol: 0.70, rate: 1.2, maxDur: 0.35 });
+
+      // 5. Độc Vương / Nỏ Độc / Axit Hư Không
+      case 'nam_doc':
+      case 'chuot_doc':
+      case 'boss_void_baron':
+        play('atk_venom_fang', { vol: 0.90, rate: r });
         break;
-      case 'cam_ca':
-      case 'tinh_tu':
-      case 'thien_than':
-        play('harp_strum', { vol: 0.58, rate: 1.15, maxDur: 0.55 });
-        break;
+
+      // 6. Pháp Sư Cổ Ngữ / Thần Long / Huyết Tộc / Thiên Âm
       default:
-        play('staff_swing', { vol: 0.68, rate: 1.1 });
+        play('atk_arcane_pulse', { vol: 0.88, rate: r });
+        if (heroId === 'than_bai') play('card_riffle', { vol: 0.65, rate: 1.18, maxDur: 0.30 });
+        else if (heroId === 'cam_ca' || heroId === 'tinh_tu' || heroId === 'thien_than') play('harp_strum', { vol: 0.46, rate: 1.22, maxDur: 0.42 });
+        else if (heroId === 'cai_nguc') play('chain_rattle', { vol: 0.58, rate: 1.08, maxDur: 0.32 });
+        break;
     }
   }
 
-  // ================= 2. VA CHẠM ĐÁNH THƯỜNG ĐỜI THỰC =================
+  // ================= 2. VA CHẠM ĐÁNH THƯỜNG THẦN HÓA ĐẦM LỰC =================
   function basicImpact(heroId) {
+    const r = 0.95 + Math.random() * 0.10;
     switch (heroId) {
       case 'cung_bang':
       case 'dieu_thuyen':
       case 'phu_thuy_bang':
       case 'ho_ve_anh_sang':
-        play('ice_shatter', { vol: 0.68, rate: 1.15, maxDur: 0.55 });
-        break;
       case 'than_sam':
       case 'trieu_van':
-      case 'nguoi_may':
-        play('thunder_strike', { vol: 0.58, rate: 1.25, maxDur: 0.65 });
+      case 'phap_su_co_ngu':
+      case 'thoi_gian':
+      case 'quang_cau':
+      case 'rong_than':
+        play('hit_frost_thunder', { vol: 0.88, rate: r });
         break;
-      case 'hoa_vuong':
-      case 'ky_si_rong':
-      case 'thai_duong':
-      case 'chien_than':
-      case 'quyen_vuong':
-        play('fire_ignite', { vol: 0.72, rate: 1.05, maxDur: 0.6 });
-        break;
-      case 'sung_hai_tac':
-      case 'phao_thu':
-        play('explosion', { vol: 0.68, rate: 1.12, maxDur: 0.65 });
-        break;
-      case 'nam_doc':
-      case 'chuot_doc':
-        play('poison_boil', { vol: 0.68, rate: 1.15, maxDur: 0.55 });
-        break;
-      case 'ung_nhan':
-      case 'xa_thu_vu_tru':
-      case 'tho_san_dem':
-      case 'tay_sung':
-      case 'nha_tham_hiem':
-        play('arrow_hit', { vol: 0.78, rate: 0.96 + Math.random() * 0.1 });
-        break;
-      case 'phong_ba':
-      case 'kiem_thanh':
-      case 'anh_vu':
-      case 'dao_khach':
-      case 'tho_san_moi':
+
       case 'lu_bo':
       case 'quy_kiem':
       case 'may_cat':
       case 'ba_vuong':
       case 'cong_ly':
-        play('sword_clash', { vol: 0.75, rate: 0.94 + Math.random() * 0.14 });
-        play('arrow_hit', { vol: 0.65, rate: 0.9 });
+      case 'ngo_khong':
+      case 'quyen_vuong':
+      case 'nguoi_da':
+      case 'khi_khong_lo':
+      case 'tho_ren_lua':
+      case 'than_ca_sau':
+      case 'chien_than':
+      case 'hoang_tu':
+      case 'thai_duong':
+      case 'sung_hai_tac':
+      case 'phao_thu':
+      case 'xa_thu_phao':
+      case 'nghe_si_tu_than':
+      case 'boss_elder_dragon':
+        play('hit_armor_crunch', { vol: 0.92, rate: r * 0.96 });
         break;
+
+      case 'nam_doc':
+      case 'chuot_doc':
+      case 'boss_void_baron':
+        play('hit_blade_rend', { vol: 0.84, rate: 1.06 });
+        play('poison_boil', { vol: 0.65, rate: 1.20, maxDur: 0.42 });
+        break;
+
       default:
-        play('arrow_hit', { vol: 0.72, rate: 0.95 });
+        play('hit_blade_rend', { vol: 0.88, rate: r });
+        break;
     }
   }
 
-  // ================= 3. BÙNG NỔ TUYỆT KỸ ĐỜI THỰC 100% =================
-  // Lớp tiếng tuyệt kỹ theo hệ (ElevenLabs): lửa, băng, thánh quang... + hồi máu / khiên
+  // ================= 3. ĐẠI BÙNG NỔ TUYỆT KỸ THẦN HÓA HDR (LINH THÚ + SUB-BASS CHẤN ĐỘNG) =================
   function elementLayer(heroId) {
     const db = window.GAME_DATA;
     const hero = db && (db.HEROES.find((h) => h.id === heroId) || (db.WORLD_BOSSES || []).find((b) => b.id === heroId));
     const type = (hero && hero.skill && hero.skill.type) || '';
-    if (type.includes('heal')) play('skill_heal', { vol: 0.8 });
-    if (type.includes('shield')) play('skill_shield', { vol: 0.75, delay: type.includes('heal') ? 0.25 : 0 });
+    if (type.includes('heal')) play('skill_heal', { vol: 0.78 });
+    if (type.includes('shield')) play('skill_shield', { vol: 0.72, delay: type.includes('heal') ? 0.22 : 0 });
     if (type.includes('heal') || type === 'self_shield' || type === 'taunt_shield') return;
     const t = window.VFX && window.VFX.HERO_THEME && window.VFX.HERO_THEME[heroId];
     const elem = (t && t.elem) || 'dark';
-    play('elem_' + elem, { vol: 0.78 });
+    play('elem_' + elem, { vol: 0.72 });
+  }
+
+  function mythicUltLayer(vfx) {
+    switch (vfx) {
+      case 'tornado_slash':
+      case 'alpha_strike':
+      case 'thunder_bird':
+      case 'dragon_spear':
+      case 'chrono_rewind':
+        play('ult_dragon_storm', { vol: 0.96, rate: 0.98 + Math.random() * 0.04 });
+        break;
+
+      case 'sky_sword':
+      case 'solar_flare':
+      case 'cataclysm_crater':
+      case 'unstoppable_rock':
+      case 'desert_storm':
+      case 'trueshot_barrage':
+      case 'sun_arrow_rain':
+        play('ult_lion_heavensword', { vol: 0.96, rate: 0.98 + Math.random() * 0.04 });
+        break;
+
+      case 'ice_arrow':
+      case 'blizzard_lotus':
+      case 'frozen_tomb_spikes':
+      case 'glacial_fissure_shield':
+        play('ult_ice_phoenix', { vol: 0.96, rate: 0.98 + Math.random() * 0.04 });
+        break;
+
+      case 'mushroom_bomb':
+      case 'venom_spray_bolts':
+      case 'mega_rocket':
+      case 'culling_barrage':
+      case 'bullet_time_cone':
+        play('ult_demon_supernova', { vol: 0.95, rate: 0.98 + Math.random() * 0.04 });
+        break;
+
+      case 'world_ender':
+      case 'blood_moon':
+      case 'crimson_plague':
+      case 'death_mark_x':
+      case 'death_lotus_daggers':
+      case 'predator_leap':
+      case 'guillotine_axe':
+      case 'dark_spheres':
+      case 'soul_prison_box':
+      case 'rocket_grab':
+      case 'silver_bolts':
+        play('ult_blood_abyss', { vol: 0.96, rate: 0.98 + Math.random() * 0.04 });
+        break;
+
+      case 'halberd_conqueror':
+      case 'monkey_cyclone':
+      case 'flame_dragon_dive':
+      case 'dragon_kick':
+      case 'inferno_meteor':
+      case 'rage_cleave':
+      case 'charm_foxfire':
+        play('ult_inferno_titan', { vol: 0.96, rate: 0.98 + Math.random() * 0.04 });
+        break;
+
+      case 'starlight_wish':
+      case 'crescendo_wave':
+      case 'divine_judgment_wings':
+      case 'rainbow_laser':
+      case 'destiny_cards':
+        play('ult_celestial_sanctuary', { vol: 0.94, rate: 0.98 + Math.random() * 0.04 });
+        break;
+
+      default:
+        play('ult_lion_heavensword', { vol: 0.92 });
+        break;
+    }
   }
 
   function skillImpact(heroId, vfx) {
+    mythicUltLayer(vfx);
     elementLayer(heroId);
     switch (vfx) {
       // --- 1. GIÓ LỐC THẬT + LIÊN HOÀN CHÉM KIẾM THÉP THẬT ---
@@ -988,11 +1087,10 @@ window.SFX = (() => {
     },
 
     hit() {
-      play('arrow_hit', { vol: 0.75 });
+      play('hit_blade_rend', { vol: 0.85 });
     },
     crit() {
-      play('sword_clash', { vol: 0.82, rate: 1.04 });
-      play('arrow_hit', { vol: 0.75, rate: 0.92 });
+      play('hit_crit_cataclysm', { vol: 0.96, rate: 0.98 + Math.random() * 0.05 });
     },
     skill() {
       play('magic_shimmer', { vol: 0.65, maxDur: 0.7 });
