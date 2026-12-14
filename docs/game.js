@@ -24,6 +24,8 @@
     pvpBonusReward: false,
     altarSlots: [null, null, null, null, null],
     bagTab: 'cards', // cards | equips | mats
+    plazaTab: 'shop', // shop | top | friends
+    shopEqFilter: 'all', // all | high | mid
     battle: null
   };
 
@@ -102,6 +104,7 @@
       towerFloor: 1,
       afkLastAt: Date.now() - 2400000,
       afkFastDay: '',
+      battleSpeed: 1,
       worldBoss: { day: '', triesLeft: 3, dmg: { boss_elder_dragon: 0, boss_void_baron: 0 }, claimed: {} },
       cup: { round: 0, pool: null, titles: 0 }
     };
@@ -110,6 +113,46 @@
   function syncGlobalSkins() {
     if (!state.activeSkins) state.activeSkins = {};
     window.ACTIVE_SKINS = state.activeSkins;
+  }
+
+  function normalizeStateInPlace() {
+    if (!state || typeof state !== 'object') state = makeDefaultSave();
+    if (!state.name || typeof state.name !== 'string') state.name = 'ZeldaMaster';
+    if (!Array.isArray(state.cards) || !state.cards.length) {
+      const def = makeDefaultSave();
+      state.cards = def.cards;
+      state.squad = def.squad;
+      state.formation = def.formation;
+    }
+    if (!Array.isArray(state.squad)) state.squad = [state.cards[0].uid, null, null, null, null];
+    if (!Array.isArray(state.formation) || state.formation.length < 6) state.formation = [state.cards[0].uid, null, null, null, null, null];
+    if (!Array.isArray(state.equipBag)) state.equipBag = [];
+    if (!Array.isArray(state.mats) || state.mats.length < 5) state.mats = [0, 0, 0, 0, 0];
+    if (!Array.isArray(state.usedCodes)) state.usedCodes = [];
+    if (!state.quests || typeof state.quests !== 'object') state.quests = { hunt: 0, pvp: 0, enhance: 0, claimed: {} };
+    if (!state.quests.claimed) state.quests.claimed = {};
+    if (!Array.isArray(state.spells) || state.spells.length < 2) state.spells = ['ignite', 'heal'];
+    if (!Array.isArray(state.ownedSkins)) state.ownedSkins = [];
+    if (!state.activeSkins) state.activeSkins = {};
+    if (typeof state.hammers !== 'number') state.hammers = 15;
+    if (typeof state.towerFloor !== 'number' || state.towerFloor < 1) state.towerFloor = 1;
+    if (state.battleSpeed !== 1 && state.battleSpeed !== 2) state.battleSpeed = 1;
+    if (!state.afkLastAt) state.afkLastAt = Date.now() - 1800000;
+    if (!state.worldBoss) state.worldBoss = { day: '', triesLeft: 3, dmg: {}, claimed: {} };
+    if (!state.worldBoss.dmg) state.worldBoss.dmg = {};
+    if (!state.worldBoss.claimed) state.worldBoss.claimed = {};
+    if (!state.cup) state.cup = { round: 0, pool: null, titles: 0 };
+    const today = new Date().toISOString().slice(0, 10);
+    if (state.worldBoss.day !== today) {
+      state.worldBoss.day = today;
+      state.worldBoss.triesLeft = 3;
+    }
+    (state.cards || []).forEach(c => {
+      if (!Array.isArray(c.equips) || c.equips.length < 6) c.equips = [null, null, null, null, null, null];
+      if (!Array.isArray(c.equipLvs) || c.equipLvs.length < 6) c.equipLvs = [0, 0, 0, 0, 0, 0];
+    });
+    syncGlobalSkins();
+    syncFormationWithSquad();
   }
 
   function loadSave() {
@@ -123,30 +166,21 @@
     } catch (e) {
       state = makeDefaultSave();
     }
-    if (!Array.isArray(state.spells) || state.spells.length < 2) state.spells = ['ignite', 'heal'];
-    if (!Array.isArray(state.ownedSkins)) state.ownedSkins = [];
-    if (!state.activeSkins) state.activeSkins = {};
-    if (typeof state.hammers !== 'number') state.hammers = 15;
-    if (typeof state.towerFloor !== 'number' || state.towerFloor < 1) state.towerFloor = 1;
-    if (!state.afkLastAt) state.afkLastAt = Date.now() - 1800000;
-    if (!state.worldBoss) state.worldBoss = { day: '', triesLeft: 3, dmg: {}, claimed: {} };
-    if (!state.worldBoss.dmg) state.worldBoss.dmg = {};
-    if (!state.worldBoss.claimed) state.worldBoss.claimed = {};
-    if (!state.cup) state.cup = { round: 0, pool: null, titles: 0 };
-    const today = new Date().toISOString().slice(0, 10);
-    if (state.worldBoss.day !== today) {
-      state.worldBoss.day = today;
-      state.worldBoss.triesLeft = 3;
-    }
-    (state.cards || []).forEach(c => {
-      if (!Array.isArray(c.equipLvs) || c.equipLvs.length < 6) c.equipLvs = [0, 0, 0, 0, 0, 0];
-    });
-    syncGlobalSkins();
-    syncFormationWithSquad();
+    normalizeStateInPlace();
   }
 
-  function saveGame() {
+  function applyCloudState(cloudObj) {
+    if (!cloudObj || typeof cloudObj !== 'object') return;
+    state = Object.assign(makeDefaultSave(), JSON.parse(JSON.stringify(cloudObj)));
+    normalizeStateInPlace();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+    renderHUD();
+    renderScreen();
+  }
+
+  function saveGame(skipCloud = false) {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+    if (!skipCloud && window.ZeldaCloud) window.ZeldaCloud.scheduleSync();
   }
 
   // Đảm bảo bàn cờ 6 ô luôn chứa đúng các thẻ đang có trong squad (5 thẻ + 1 ô null)
@@ -401,6 +435,25 @@
 
     document.getElementById('hud-gems').textContent = fmtNum(state.gems);
     document.getElementById('hud-gold').textContent = fmtNum(state.gold);
+    const cloudPill = document.getElementById('hud-cloud-pill');
+    if (cloudPill) {
+      const zc = window.ZeldaCloud;
+      if (zc && zc.isLoggedIn()) {
+        const a = zc.getAuth();
+        cloudPill.textContent = a && a.localVault ? '⚡ Đã lưu' : '🟢 Cloud';
+        cloudPill.classList.add('synced');
+      } else {
+        cloudPill.textContent = '☁ Đăng nhập';
+        cloudPill.classList.remove('synced');
+      }
+    }
+    const cqDot = document.getElementById('nav-conquest-dot');
+    if (cqDot) cqDot.style.display = (state.worldBoss && state.worldBoss.triesLeft > 0) ? 'block' : 'none';
+    const plDot = document.getElementById('nav-plaza-dot');
+    if (plDot) {
+      const today = new Date().toISOString().slice(0, 10);
+      plDot.style.display = state.friendGiftedDay !== today ? 'block' : 'none';
+    }
   }
 
   function toast(msg) {
@@ -428,9 +481,14 @@
       clearTimeout(ui.battle.timer);
       ui.battle = null;
     }
+    if (scr === 'shop' || scr === 'top' || scr === 'friends') {
+      ui.plazaTab = scr;
+      scr = 'plaza';
+    }
     currentScreen = scr;
+    const activeNav = (scr === 'boss' || scr === 'tower' || scr === 'cup') ? 'conquest' : scr;
     document.querySelectorAll('.nav-tab').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.nav === scr);
+      btn.classList.toggle('active', btn.dataset.nav === activeNav);
     });
     renderScreen();
   }
@@ -438,6 +496,7 @@
   function renderScreen() {
     renderHUD();
     const root = document.getElementById('main-view');
+    if (window.BGM) window.BGM.play(ui.battle ? 'battle' : 'menu');
     if (ui.battle) { renderBattleView(root); return; }
 
     switch (currentScreen) {
@@ -447,19 +506,21 @@
       case 'evolve':  renderEvolve(root); break;
       case 'rewards': renderRewards(root); break;
       case 'explore': renderExplore(root); break;
-      case 'detail':  renderCardDetail(root); break;
-      case 'altar':   renderAltar(root); break;
-      case 'boss':    renderWorldBoss(root); break;
+      case 'detail':   renderCardDetail(root); break;
+      case 'altar':    renderAltar(root); break;
+      case 'conquest': renderConquest(root); break;
+      case 'boss':     renderWorldBoss(root); break;
       case 'tower':   renderTower(root); break;
       case 'cup':     renderCup(root); break;
       case 'forge':   renderForge(root); break;
       case 'skins':   renderSkins(root); break;
-      case 'hunt':    renderHunt(root); break;
-      case 'pvp':     renderPvpEncounter(root); break;
-      case 'top':     renderTop(root); break;
-      case 'shop':    renderShop(root); break;
-      case 'friends': renderFriends(root); break;
-      default:        renderHome(root);
+      case 'hunt':     renderHunt(root); break;
+      case 'pvp':      renderPvpEncounter(root); break;
+      case 'plaza':
+      case 'top':
+      case 'shop':
+      case 'friends':  renderPlaza(root); break;
+      default:         renderHome(root);
     }
   }
 
@@ -622,32 +683,6 @@
           <button class="afk-claim-btn" id="btn-claim-afk">NHẬN</button>
         </div>
 
-        <!-- 3 CỔNG CHINH PHỤC ĐẶC BIỆT (BOSS THẾ GIỚI · THÁP 100 TẦNG · CÚP 16 ĐỘI) -->
-        <div class="hub-arena-trio">
-          <div class="hub-portal-card boss" data-go="boss">
-            ${state.worldBoss.triesLeft > 0 ? `<span class="hub-pill-tag">${state.worldBoss.triesLeft} lượt</span>` : ''}
-            <img src="ui/banner_boss.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_boss.webp';this.classList.add('fallback')">
-            <div class="hub-banner-txt">
-              <div class="hub-portal-name">BOSS THẾ GIỚI</div>
-              <div class="hub-portal-sub">Rồng & Baron</div>
-            </div>
-          </div>
-          <div class="hub-portal-card tower" data-go="tower">
-            <img src="ui/banner_tower.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_tower.webp';this.classList.add('fallback')">
-            <div class="hub-banner-txt">
-              <div class="hub-portal-name">THÁP 100 TẦNG</div>
-              <div class="hub-portal-sub">Tầng ${state.towerFloor}/100</div>
-            </div>
-          </div>
-          <div class="hub-portal-card cup" data-go="cup">
-            <img src="ui/banner_cup.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_cup.webp';this.classList.add('fallback')">
-            <div class="hub-banner-txt">
-              <div class="hub-portal-name">CÚP 16 ĐỘI</div>
-              <div class="hub-portal-sub">${cupLabel}</div>
-            </div>
-          </div>
-        </div>
-
         <!-- 8 Ô HUB TÍNH NĂNG DARK-FANTASY VẼ TAY ĐỒNG BỘ GAME -->
         <div class="hub-plaque-grid">
           <button class="hub-plaque-btn" data-go="altar">
@@ -686,16 +721,23 @@
             <span class="hub-plaque-hint">Săn Rương</span>
           </button>
           <button class="hub-plaque-btn" data-go="rewards">
-            ${hasUnclaimed ? '<span class="badge-new">New</span>' : ''}
+            ${hasQuestReward() ? '<span class="badge-new">New</span>' : ''}
             <img src="ui/hub_gift.webp" class="hub-plaque-ico" alt="">
-            <span class="hub-plaque-lbl">QUÀ & CODE</span>
-            <span class="hub-plaque-hint">ZELDA60</span>
+            <span class="hub-plaque-lbl">NHIỆM VỤ</span>
+            <span class="hub-plaque-hint">Thưởng ngày</span>
           </button>
         </div>
 
-        <div class="home-footer-strip" style="padding:5px 9px">
-          <span>${ART.ico('gift', 13)} Code mới: <b style="color:#e8c87d">ZELDA60</b> • <b style="color:#e8c87d">ZELDA48</b></span>
-          <button class="mini-act-btn" id="btn-quick-codex">Thư Viện (${D.HEROES.length}) &raquo;</button>
+        <!-- MỤC ĐI ĐÁNH CHINH PHỤC TÍCH HỢP GỌN PHÍA DƯỚI (& ĐỒNG BỘ TAB CHINH PHỤC DƯỚI ĐÁY) -->
+        <div class="home-conquest-bar" data-go="conquest">
+          <img src="ui/hub_boss.webp" class="afk-ico" alt="">
+          <div style="flex:1;min-width:0">
+            <div style="font-size:11.5px;font-weight:900;color:var(--gold-bright)">⚔️ ĐẤU TRƯỜNG CHINH PHỤC</div>
+            <div style="font-size:9.8px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+              Boss (${state.worldBoss.triesLeft} lượt) • Tháp Tầng ${state.towerFloor}/100 • Cúp ${cupLabel}
+            </div>
+          </div>
+          <span class="afk-claim-btn">VÀO ĐÁNH &raquo;</span>
         </div>
       </div>
     `;
@@ -703,8 +745,7 @@
     root.querySelectorAll('[data-open-slot]').forEach(el => {
       el.onclick = () => {
         const idx = +el.dataset.openSlot;
-        const c = state.squad[idx] ? getCard(state.squad[idx]) : null;
-        if (c) SFX.heroSignature(c.heroId); else SFX.click();
+        SFX.click();
         ui.detailUid = state.squad[idx];
         ui.detailTab = 'equip';
         navigate('detail');
@@ -797,8 +838,7 @@
           toast(`⚠️ Vượt trần Thống Lĩnh (👑 ${newCost}/${maxCost})! Hãy cày cấp tài khoản!`);
           return;
         }
-        const pickedCard = getCard(pickUid);
-        if (pickedCard) SFX.heroSignature(pickedCard.heroId); else SFX.click();
+        SFX.click();
         state.squad = cloneSquad;
         syncFormationWithSquad();
         saveGame();
@@ -980,14 +1020,12 @@
     const curIdx = Math.max(0, navList.indexOf(card.uid));
     document.getElementById('prev-card').onclick = () => {
       ui.detailUid = navList[(curIdx - 1 + navList.length) % navList.length];
-      const nc = getCard(ui.detailUid);
-      if (nc) SFX.heroSignature(nc.heroId); else SFX.click();
+      SFX.click();
       renderScreen();
     };
     document.getElementById('next-card').onclick = () => {
       ui.detailUid = navList[(curIdx + 1) % navList.length];
-      const nc = getCard(ui.detailUid);
-      if (nc) SFX.heroSignature(nc.heroId); else SFX.click();
+      SFX.click();
       renderScreen();
     };
 
@@ -1028,7 +1066,7 @@
           state.squad[idx] = tmp;
         }
         syncFormationWithSquad();
-        SFX.heroSignature(hero.id);
+        SFX.click();
         saveGame();
         toast(`Đã đặt ${hero.name} làm Đội Trưởng!`);
       };
@@ -1531,7 +1569,7 @@
       const pickHero = elites[Math.floor(Math.random() * elites.length)];
       const newCard = makeCard(pickHero.id, 1, outRarity);
       state.cards.push(newCard);
-      SFX.evolveAscend(pickHero.id, outRarity);
+      SFX.summon(pickHero.id);
       saveGame();
 
       openModal(`
@@ -1630,14 +1668,13 @@
     root.querySelectorAll('[data-codex-hero]').forEach(el => {
       el.onclick = () => {
         const h = getHero(el.dataset.codexHero);
-        SFX.heroSignature(h.id);
+        SFX.click();
         openCodexHeroModal(h);
       };
     });
     root.querySelectorAll('[data-bag-card]').forEach(el => {
       el.onclick = () => {
-        const bc = getCard(el.dataset.bagCard);
-        if (bc) SFX.heroSignature(bc.heroId); else SFX.click();
+        SFX.click();
         ui.detailUid = el.dataset.bagCard;
         ui.detailTab = 'equip';
         navigate('detail');
@@ -1717,6 +1754,45 @@
            (state.quests.enhance >= 1 && !state.quests.claimed.q3);
   }
 
+  function getAllAvailableGiftcodes() {
+    const codes = Object.keys(D.GIFTCODES);
+    const remoteGifts = window.UPDATER ? window.UPDATER.getRemoteGifts() : [];
+    remoteGifts.forEach(x => {
+      const c = String(x.code || '').trim().toUpperCase();
+      if (c && !codes.includes(c)) codes.push(c);
+    });
+    return codes;
+  }
+
+  function redeemGiftcode(raw) {
+    const code = (raw || '').trim().toUpperCase();
+    const remoteGifts = window.UPDATER ? window.UPDATER.getRemoteGifts() : [];
+    const remoteMatch = remoteGifts.find(x => String(x.code || '').toUpperCase() === code);
+    const g = D.GIFTCODES[code] || remoteMatch;
+    if (!code || !g) { toast('⚠️ Mã Giftcode không hợp lệ!'); return false; }
+    if (g.until && new Date(g.until + 'T23:59:59') < new Date()) { toast('⚠️ Mã Giftcode này đã hết hạn!'); return false; }
+    if (state.usedCodes.includes(code)) { toast('⚠️ Bạn đã nhận mã này rồi!'); return false; }
+    state.usedCodes.push(code);
+    if (g.gems) state.gems += g.gems;
+    if (g.gold) state.gold += g.gold;
+    if (g.heroId) state.cards.push(makeCard(g.heroId, 20, g.rarity));
+    if (g.heroes) g.heroes.forEach(x => state.cards.push(makeCard(x.id, 25, x.rar)));
+    if (g.equipId) state.equipBag.push(g.equipId);
+    if (g.hammers) state.hammers = (state.hammers || 0) + g.hammers;
+    if (g.skinId && !state.ownedSkins.includes(g.skinId)) {
+      state.ownedSkins.push(g.skinId);
+      const skObj = (D.SKINS || []).find(s => s.id === g.skinId);
+      if (skObj) { state.activeSkins[skObj.heroId] = skObj.id; syncGlobalSkins(); }
+    }
+    if (g.mats) g.mats.forEach((n, i) => { state.mats[i] = (state.mats[i] || 0) + n; });
+    const fanfareHero = g.heroes ? g.heroes[0].id : (g.heroId || 'phong_ba');
+    SFX.evolveAscend(fanfareHero, 5);
+    saveGame();
+    renderHUD();
+    toast('🎁 ' + (g.msg || 'Đã nhận quà Giftcode thành công!'));
+    return true;
+  }
+
   function renderRewards(root) {
     const qList = [
       { id: 'q1', title: 'Vượt 1 màn Đi Săn bất kỳ', prog: state.quests.hunt, max: 1, gems: 150, gold: 25000 },
@@ -1726,23 +1802,16 @@
 
     root.innerHTML = `
       <div class="sec-head">
-        <span class="sec-title">🎁 PHẦN THƯỞNG & GIFTCODE</span>
+        <span class="sec-title">🎯 NHIỆM VỤ HẰNG NGÀY</span>
         <button class="back-btn" id="rew-back">Về Home</button>
       </div>
 
-      <div style="background:#101520;border:1.5px solid var(--gold);border-radius:9px;padding:10px;margin-bottom:10px">
-        <div style="font-weight:800;font-size:12.5px;color:var(--gold-bright);margin-bottom:6px">🔑 Nhập Giftcode Zelda Arena</div>
-        <div style="display:flex;gap:6px;margin-bottom:7px">
-          <input id="code-inp" placeholder="Nhập mã code..." style="flex:1;background:#090c12;border:1px solid #475569;border-radius:6px;padding:7px 9px;color:#fff;font-family:inherit;font-weight:700;text-transform:uppercase">
-          <button class="mini-act-btn" id="btn-claim-code" style="padding:0 14px;font-size:12px">NHẬN</button>
+      <div class="list-card-row" style="border-color:var(--gold);background:#17130b;margin-bottom:10px">
+        <div style="flex:1">
+          <div style="font-weight:900;font-size:12px;color:var(--gold-bright)">⚙️ Nhập Giftcode, Tài khoản &amp; Cập nhật</div>
+          <div style="font-size:10px;color:#cbd5e1;margin-top:2px">Đã chuyển lên nút <b>Cài đặt</b> ở góc trên bên phải màn hình!</div>
         </div>
-        <div style="font-size:10px;color:#cbd5e1;display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-          <span>Bấm nhận nhanh:</span>
-          ${Object.keys(D.GIFTCODES).map(code => {
-            const used = state.usedCodes.includes(code);
-            return `<button class="mini-act-btn" data-quick-code="${code}" ${used ? 'disabled style="opacity:0.4"' : ''}>${used ? '✓ ' : ''}${code}</button>`;
-          }).join('')}
-        </div>
+        <button class="mini-act-btn" id="rew-open-settings" style="background:var(--gold);color:#000">Mở Cài đặt</button>
       </div>
 
       <div style="font-weight:800;font-size:12px;color:#38bdf8;margin-bottom:6px">🎯 Nhiệm Vụ Chiến Binh Hằng Ngày</div>
@@ -1759,50 +1828,11 @@
           </button>
         </div>`;
       }).join('')}
-
-      <div class="list-card-row" style="margin-top:10px;border-color:#456890;background:#0d1522">
-        <div style="flex:1">
-          <div style="font-weight:800;font-size:12px;color:#e8c87d;display:flex;align-items:center;gap:6px">${ART.ico('download', 14)} Phiên bản & Cập nhật Tự Động</div>
-          <div style="font-size:10.5px;color:#94a3b8;margin-top:2px">Đang chạy: <b>${window.UPDATER ? window.UPDATER.getVersionText() : 'v1.0.0'}</b> • Tải nền trực tiếp trong game</div>
-        </div>
-        <button class="mini-act-btn" id="btn-manual-upd">Kiểm tra ngay</button>
-      </div>
     `;
 
-    document.getElementById('rew-back').onclick = () => { SFX.click(); navigate('home'); };
-    const mUpd = document.getElementById('btn-manual-upd');
-    if (mUpd) mUpd.onclick = () => { SFX.click(); if (window.UPDATER) window.UPDATER.check(true); };
-    function applyCode(raw) {
-      const code = (raw || '').trim().toUpperCase();
-      const remoteGifts = window.UPDATER ? window.UPDATER.getRemoteGifts() : [];
-      const remoteMatch = remoteGifts.find(x => String(x.code || '').toUpperCase() === code);
-      const g = D.GIFTCODES[code] || remoteMatch;
-      if (!code || !g) { toast('⚠️ Mã Giftcode không hợp lệ!'); return; }
-      if (g.until && new Date(g.until + 'T23:59:59') < new Date()) { toast('⚠️ Mã Giftcode này đã hết hạn!'); return; }
-      if (state.usedCodes.includes(code)) { toast('⚠️ Bạn đã nhận mã này rồi!'); return; }
-      state.usedCodes.push(code);
-      if (g.gems) state.gems += g.gems;
-      if (g.gold) state.gold += g.gold;
-      if (g.heroId) state.cards.push(makeCard(g.heroId, 20, g.rarity));
-      if (g.heroes) g.heroes.forEach(x => state.cards.push(makeCard(x.id, 25, x.rar)));
-      if (g.equipId) state.equipBag.push(g.equipId);
-      if (g.hammers) state.hammers = (state.hammers || 0) + g.hammers;
-      if (g.skinId && !state.ownedSkins.includes(g.skinId)) {
-        state.ownedSkins.push(g.skinId);
-        const skObj = (D.SKINS || []).find(s => s.id === g.skinId);
-        if (skObj) { state.activeSkins[skObj.heroId] = skObj.id; syncGlobalSkins(); }
-      }
-      if (g.mats) g.mats.forEach((n, i) => { state.mats[i] = (state.mats[i] || 0) + n; });
-      const fanfareHero = g.heroes ? g.heroes[0].id : (g.heroId || 'phong_ba');
-      SFX.evolveAscend(fanfareHero, 5);
-      saveGame();
-      toast('🎁 ' + (g.msg || 'Đã nhận quà Giftcode thành công!'));
-      renderScreen();
-    }
-    document.getElementById('btn-claim-code').onclick = () => applyCode(document.getElementById('code-inp').value);
-    root.querySelectorAll('[data-quick-code]').forEach(b => {
-      b.onclick = () => applyCode(b.dataset.quickCode);
-    });
+    document.getElementById('rew-back').onclick = () => { navigate('home'); };
+    const openSetBtn = document.getElementById('rew-open-settings');
+    if (openSetBtn) openSetBtn.onclick = () => openSettingsModal('login');
     root.querySelectorAll('[data-claim-q]').forEach(b => {
       b.onclick = () => {
         const q = qList.find(x => x.id === b.dataset.claimQ);
@@ -1845,27 +1875,22 @@
       if (r < 0.30) {
         const g = 6500 + state.lv * 600;
         state.gold += g;
-        SFX.click();
         log.innerHTML = `<div class="list-card-row" style="border-color:#fde047">🪙 Phát hiện Kho Mạch Cổ: Nhận <b style="color:#fde047">+${fmtNum(g)} Vàng</b> & +18 EXP!</div>`;
       } else if (r < 0.52) {
         const mIdx = Math.min(4, Math.floor(Math.random() * 4));
         state.mats[mIdx]++;
-        SFX.levelUp();
         log.innerHTML = `<div class="list-card-row" style="border-color:#c084fc"><div style="width:36px;height:36px">${ART.matSVG(mIdx)}</div><span>🔮 Đào trúng <b>1x ${D.EVO_MATS[mIdx].name}</b>!</span></div>`;
       } else if (r < 0.68) {
         const gems = 25 + Math.floor(Math.random() * 30);
         state.gems += gems;
-        SFX.levelUp();
         log.innerHTML = `<div class="list-card-row" style="border-color:#fb7185">💎 Bắt được Tín Hiệu Hiếm: Nhận <b style="color:#fda4af">+${gems} Ngọc Đỏ</b>!</div>`;
       } else if (r < 0.80) {
         const pool = D.EQUIPS.filter(e => e.rarity <= 3);
         const eq = pool[Math.floor(Math.random() * pool.length)];
         state.equipBag.push(eq.id);
-        SFX.levelUp();
         log.innerHTML = `<div class="list-card-row" style="border-color:#38bdf8"><div style="width:36px;height:36px">${ART.equipSVG(eq)}</div><span>🛡️ Nhặt được trang bị <b>${eq.name}</b>!</span></div>`;
       } else {
         // Đụng độ đối thủ hoang dã -> Chuyển sang màn 3 nút BỎ CHẠY / QUẤT ĐÊ / THẰNG KHÁC!
-        SFX.roll();
         ui.pvpBonusReward = true;
         rollPvpOpponent(false);
         saveGame();
@@ -1887,6 +1912,9 @@
     root.innerHTML = `
       <div class="sec-head">
         <span class="sec-title">💀 ĐI SĂN PHỤ BẢN (Tiêu ⚡ Vàng)</span>
+        <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-hunt-spd" title="Bật/Tắt tốc độ đánh x2 cho Đi Ải & PvP">
+          ⏩ Tốc độ x${state.battleSpeed || 1}
+        </button>
       </div>
 
       <!-- Chọn Khu vực 1..5 -->
@@ -1933,6 +1961,15 @@
     root.querySelectorAll('[data-chap]').forEach(b => {
       b.onclick = () => { SFX.click(); ui.huntChapter = +b.dataset.chap; renderScreen(); };
     });
+    const huntSpdBtn = document.getElementById('btn-hunt-spd');
+    if (huntSpdBtn) {
+      huntSpdBtn.onclick = () => {
+        state.battleSpeed = state.battleSpeed === 2 ? 1 : 2;
+        saveGame();
+        toast(`⚡ Đã chuyển tốc độ chiến đấu sang x${state.battleSpeed}!`);
+        renderScreen();
+      };
+    }
     document.getElementById('btn-pick-ally').onclick = () => {
       SFX.click();
       openModal(`
@@ -2067,11 +2104,23 @@
 
         <!-- 6 Ô NGƯỜI CHƠI (CHẠM ĐỂ ĐỔI VỊ TRÍ KHẮC CHẾ NGAY TẠI CHỖ!) -->
         <div class="board-grid6">${playerGrid}</div>
-        <div style="text-align:center;font-size:9.5px;color:#e0f2fe;margin-top:5px">
-          💡 Chạm 2 ô bên dưới để đổi vị trí thẻ khắc chế cột địch trước khi bấm <b>QUẤT ĐÊ</b>! (👊 Đội bạn: <b>${fmtNum(calcSquadPower())}</b>)
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px">
+          <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-pvp-spd" title="Bật/Tắt tốc độ đánh x2">
+            ⏩ x${state.battleSpeed || 1}
+          </button>
+          <div style="font-size:9.3px;color:#e0f2fe;text-align:right;flex:1">
+            💡 Chạm 2 ô để đổi chỗ khắc chế địch • 👊 Đội bạn: <b>${fmtNum(calcSquadPower())}</b>
+          </div>
         </div>
       </div>
     `;
+
+    document.getElementById('btn-pvp-spd').onclick = () => {
+      state.battleSpeed = state.battleSpeed === 2 ? 1 : 2;
+      saveGame();
+      toast(`⚡ Đã chuyển tốc độ đánh PvP & Đi Ải sang x${state.battleSpeed}!`);
+      renderScreen();
+    };
 
     root.querySelectorAll('[data-pvp-swap]').forEach(el => {
       el.onclick = () => {
@@ -2110,7 +2159,66 @@
     };
   }
 
-  // ================= 8B. BỘ 1 & BỘ 2: SĂN BOSS THẾ GIỚI, THÁP 100 TẦNG + AFK, CÚP 16 ĐỘI, LÒ RÈN +15 & TRANG PHỤC =================
+  // ================= 8B. TÍNH NĂNG RIÊNG "CHINH PHỤC" (TÍCH HỢP BOSS THẾ GIỚI • THÁP 100 TẦNG • CÚP 16 ĐỘI) =================
+  function renderConquest(root) {
+    const cupLabel = state.cup.round === 0 ? 'Vòng 1/8 (16 Đội)' : state.cup.round === 1 ? 'Tứ Kết (8 Đội)' : state.cup.round === 2 ? 'Bán Kết (4 Đội)' : 'Chung Kết Đỉnh Cao';
+    const afk = getAfkPending();
+
+    root.innerHTML = `
+      <div class="sec-head">
+        <span class="sec-title">⚔️ ĐẤU TRƯỜNG CHINH PHỤC</span>
+        <button class="spd-btn ${state.battleSpeed === 2 ? 'is-x2' : ''}" id="btn-cq-spd" title="Tốc độ chiến đấu x1 / x2">
+          ⏩ Tốc độ x${state.battleSpeed || 1}
+        </button>
+      </div>
+
+      <div style="font-size:11px;color:#cbd5e1;margin-bottom:9px">
+        Chinh phục 3 chiến trường đặc biệt hàng ngày để săn <b>Thần Khí Đỏ 7★</b>, <b>Búa Rèn +15</b>, <b>Ngọc Đỏ</b> và tăng sản lượng <b>Rương AFK (${fmtNum(afk.goldPerHour)} Vàng/giờ)</b>!
+      </div>
+
+      <div class="hub-arena-trio">
+        <div class="hub-portal-card boss" data-cq-go="boss">
+          ${state.worldBoss.triesLeft > 0 ? `<span class="hub-pill-tag">${state.worldBoss.triesLeft} lượt miễn phí</span>` : ''}
+          <img src="ui/banner_boss.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_boss.webp';this.classList.add('fallback')">
+          <div class="hub-banner-txt">
+            <div class="hub-portal-name">BOSS THẾ GIỚI</div>
+            <div class="hub-portal-sub">Rồng Ngàn Tuổi &amp; Baron Hư Không</div>
+            <div style="font-size:9.8px;color:#cbd5e1;margin-top:4px;text-shadow:0 1px 2px #000">🎁 Tích lũy sát thương mở 4 Rương Thần Khí</div>
+          </div>
+        </div>
+
+        <div class="hub-portal-card tower" data-cq-go="tower">
+          <span class="hub-pill-tag" style="background:linear-gradient(180deg,#7e22ce,#4c1d95)">Tầng ${state.towerFloor}/100</span>
+          <img src="ui/banner_tower.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_tower.webp';this.classList.add('fallback')">
+          <div class="hub-banner-txt">
+            <div class="hub-portal-name">THÁP 100 TẦNG</div>
+            <div class="hub-portal-sub">Leo Tháp Miễn Phí Năng Lượng</div>
+            <div style="font-size:9.8px;color:#cbd5e1;margin-top:4px;text-shadow:0 1px 2px #000">⏳ Rương AFK: +${fmtNum(afk.goldPerHour)} Vàng/h • Càn quét 2h</div>
+          </div>
+        </div>
+
+        <div class="hub-portal-card cup" data-cq-go="cup">
+          <span class="hub-pill-tag" style="background:linear-gradient(180deg,#b45309,#78350f)">🏆 ${state.cup.titles || 0} Cúp</span>
+          <img src="ui/banner_cup.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_cup.webp';this.classList.add('fallback')">
+          <div class="hub-banner-txt">
+            <div class="hub-portal-name">CÚP 16 ĐỘI</div>
+            <div class="hub-portal-sub">Đang ở: ${cupLabel}</div>
+            <div style="font-size:9.8px;color:#cbd5e1;margin-top:4px;text-shadow:0 1px 2px #000">👑 Loại trực tiếp 4 vòng • Vô địch nhận 600 Ngọc</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-cq-spd').onclick = () => {
+      state.battleSpeed = state.battleSpeed === 2 ? 1 : 2;
+      saveGame();
+      toast(`⚡ Đã chuyển tốc độ chiến đấu sang x${state.battleSpeed}!`);
+      renderScreen();
+    };
+    root.querySelectorAll('[data-cq-go]').forEach(card => {
+      card.onclick = () => navigate(card.dataset.cqGo);
+    });
+  }
 
   // --- 1) SĂN ĐẠI BOSS THẾ GIỚI (RỒNG NGÀN TUỔI & BARON HƯ KHÔNG) ---
   function renderWorldBoss(root) {
@@ -2123,7 +2231,7 @@
     root.innerHTML = `
       <div class="sec-head">
         <span class="sec-title">🐉 SĂN ĐẠI BOSS THẾ GIỚI</span>
-        <button class="back-btn" id="wb-back">← Home</button>
+        <button class="back-btn" id="wb-back">← Chinh Phục</button>
       </div>
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px">
@@ -2188,7 +2296,7 @@
       }).join('')}
     `;
 
-    document.getElementById('wb-back').onclick = () => { SFX.click(); navigate('home'); };
+    document.getElementById('wb-back').onclick = () => { SFX.click(); navigate('conquest'); };
     root.querySelectorAll('[data-wb-tab]').forEach(btn => {
       btn.onclick = () => { SFX.click(); ui.bossIdx = +btn.dataset.wbTab; renderScreen(); };
     });
@@ -2318,7 +2426,7 @@
     root.innerHTML = `
       <div class="sec-head">
         <span class="sec-title">🗼 THÁP THỬ THÁCH 100 TẦNG</span>
-        <button class="back-btn" id="tw-back">← Home</button>
+        <button class="back-btn" id="tw-back">← Chinh Phục</button>
       </div>
 
       <!-- RƯƠNG TREO MÁY AFK TĂNG SẢN LƯỢNG THEO TẦNG THÁP -->
@@ -2364,7 +2472,7 @@
       </div>
     `;
 
-    document.getElementById('tw-back').onclick = () => { SFX.click(); navigate('home'); };
+    document.getElementById('tw-back').onclick = () => { SFX.click(); navigate('conquest'); };
     document.getElementById('tw-claim-afk').onclick = () => claimAfkChest();
     document.getElementById('tw-fast-afk').onclick = () => {
       if (!freeFast) {
@@ -2444,7 +2552,7 @@
     root.innerHTML = `
       <div class="sec-head">
         <span class="sec-title">🏆 CÚP CHIẾN THẦN 16 ĐỘI</span>
-        <button class="back-btn" id="cup-back">← Home</button>
+        <button class="back-btn" id="cup-back">← Chinh Phục</button>
       </div>
 
       <div class="list-card-row" style="border-color:var(--gold);background:#1b150c;justify-content:space-between">
@@ -2488,7 +2596,7 @@
       </div>
     `;
 
-    document.getElementById('cup-back').onclick = () => { SFX.click(); navigate('home'); };
+    document.getElementById('cup-back').onclick = () => { SFX.click(); navigate('conquest'); };
     document.getElementById('cup-reset').onclick = () => {
       SFX.click();
       state.cup.pool = null;
@@ -2754,7 +2862,7 @@
           toast('Đã chuyển về ngoại hình mặc định (Vẫn giữ +' + sk.bonusPct + '% chỉ số sở hữu)!');
         } else {
           state.activeSkins[sk.heroId] = sk.id;
-          SFX.heroSignature(sk.heroId);
+          SFX.click();
           toast(`✨ Đã khoác ${sk.name}!`);
         }
         syncGlobalSkins();
@@ -2892,7 +3000,7 @@
       meta: cfg.meta,
       round: 1,
       turnCursor: 0, // 0..11 xen kẽ ally slot 0, enemy slot 0, ally slot 1...
-      speed: 2,
+      speed: state.battleSpeed === 2 ? 2 : 1,
       spellCds: [0, 0],
       bossDamageDealt: 0,
       synergies: calcSquadSynergies().active,
@@ -3052,9 +3160,9 @@
         <div class="board-grid6">${drawSide(b.allies, false)}</div>
 
         <div class="battle-ctrl-bar" style="gap:5px;flex-wrap:wrap">
+          <button class="spd-btn ${b.speed === 2 ? 'is-x2' : ''}" id="btn-b-spd" title="Chuyển đổi tốc độ đánh x1 / x2">⏩ x${b.speed}</button>
           <button class="spell-battle-btn" id="btn-spell-0" title="${sp0.desc}">${sp0.icon} ${sp0.name}</button>
           <button class="spell-battle-btn" id="btn-spell-1" title="${sp1.desc}">${sp1.icon} ${sp1.name}</button>
-          <button class="spd-btn" id="btn-b-spd">x${b.speed}</button>
           <button class="mini-act-btn" id="btn-b-skip">⚡ Nhanh</button>
         </div>
       </div>
@@ -3064,8 +3172,15 @@
     document.getElementById('btn-spell-0').onclick = () => castSummonerSpell(0);
     document.getElementById('btn-spell-1').onclick = () => castSummonerSpell(1);
     document.getElementById('btn-b-spd').onclick = () => {
-      b.speed = b.speed === 1 ? 2 : b.speed === 2 ? 3 : 1;
-      document.getElementById('btn-b-spd').textContent = 'x' + b.speed;
+      b.speed = b.speed === 2 ? 1 : 2;
+      state.battleSpeed = b.speed;
+      saveGame();
+      const spdBtn = document.getElementById('btn-b-spd');
+      if (spdBtn) {
+        spdBtn.textContent = '⏩ x' + b.speed;
+        spdBtn.classList.toggle('is-x2', b.speed === 2);
+      }
+      toast(`⚡ Tốc độ chiến đấu: x${b.speed}`);
     };
     document.getElementById('btn-b-skip').onclick = () => {
       if (b.timer) clearTimeout(b.timer);
@@ -3436,7 +3551,7 @@
     if (!b || b.finished) return;
     await executeSingleTurn(false);
     if (ui.battle && !ui.battle.finished) {
-      const delay = b.speed === 3 ? 220 : b.speed === 2 ? 380 : 650;
+      const delay = b.speed >= 2 ? 190 : 520;
       b.timer = setTimeout(stepBattleTurn, delay);
     }
   }
@@ -3632,8 +3747,12 @@
     }
   }
 
-  // ================= 10. TOP BẢNG XẾP HẠNG, CỬA HÀNG & BẠN BÈ =================
-  function renderTop(root) {
+  // ================= 10. HỘI QUÁN GỘP CHUNG: CỬA HÀNG • BẢNG TOP • BẠN BÈ (TRỰC QUAN) =================
+  function renderPlaza(root) {
+    const tab = ui.plazaTab || 'shop';
+    const today = new Date().toISOString().slice(0, 10);
+    const gifted = state.friendGiftedDay === today;
+
     const myEntry = {
       name: state.name + ' (Bạn)',
       trophies: state.trophies,
@@ -3641,197 +3760,615 @@
       power: calcSquadPower(),
       isMe: true
     };
-    const all = D.ARENA_LADDER.concat([myEntry]).sort((a, b) => b.trophies - a.trophies);
-    const myRank = all.findIndex(x => x.isMe) + 1;
+    const allRanks = D.ARENA_LADDER.concat([myEntry]).sort((a, b) => b.trophies - a.trophies);
+    const myRank = allRanks.findIndex(x => x.isMe) + 1;
 
-    root.innerHTML = `
-      <div class="sec-head">
-        <span class="sec-title">🏆 BẢNG XẾP HẠNG ĐẤU TRƯỜNG</span>
-        <span style="font-size:11.5px;font-weight:800;color:#4ade80">Hạng của bạn: #${myRank}</span>
-      </div>
-      ${all.map((p, idx) => `
-        <div class="list-card-row" style="${p.isMe ? 'border-color:var(--gold);background:#1f1a10' : ''}">
-          <div style="width:28px;font-weight:900;font-size:13px;color:${idx===0?'#fde047':idx===1?'#e2e8f0':idx===2?'#fb923c':'#94a3b8'}">#${idx + 1}</div>
-          <div style="flex:1">
-            <div style="font-weight:800;font-size:12px;color:${p.isMe ? 'var(--gold-bright)' : 'var(--ivory)'}">${p.name} <span style="font-size:10px;color:#94a3b8">LV.${p.lv}</span></div>
-            <div style="font-size:10px;color:#cbd5e1">👊 Lực chiến: ${fmtNum(p.power)}</div>
-          </div>
-          <div style="font-weight:800;font-size:12px;color:#fde047">🏆 ${fmtNum(p.trophies)}</div>
-        </div>
-      `).join('')}
-    `;
-  }
-
-  function renderShop(root) {
-    root.innerHTML = `
-      <div class="sec-head">
-        <span class="sec-title">CỬA HÀNG & CHIÊU MỘ (${D.HEROES.length} TƯỚNG)</span>
-        <button class="mini-act-btn" id="shop-open-codex">Thư viện ${D.HEROES.length}</button>
-      </div>
-
-      <!-- 3 GÓI QUAY TƯỚNG GACHA -->
-      <div class="list-card-row" style="border-color:#4ade80">
-        <div style="flex:1">
-          <div style="font-weight:800;font-size:12.5px;color:#4ade80">🤝 Chiêu Mộ Tình Bạn</div>
-          <div style="font-size:10.5px;color:#cbd5e1">Ra thẻ Trắng – Lam dùng để Cường hóa cực tiện</div>
-        </div>
-        <button class="mini-act-btn" id="gacha-friend">Quay (100 🤝)</button>
-      </div>
-
-      <div class="list-card-row" style="border-color:#38bdf8">
-        <div style="flex:1">
-          <div style="font-weight:800;font-size:12.5px;color:#38bdf8">💎 Triệu Hồi Lõi Công Nghệ x1</div>
-          <div style="font-size:10.5px;color:#cbd5e1">Cơ hội ra Siêu Chiến Binh Lam – Đỏ Rồng!</div>
-        </div>
-        <button class="mini-act-btn" id="gacha-gem1">💎 180</button>
-      </div>
-
-      <div class="list-card-row" style="border-color:var(--gold);background:#1b150c">
-        <div style="flex:1">
-          <div style="font-weight:800;font-size:12.5px;color:var(--gold-bright)">👑 Đại Triệu Hồi x5 (Bảo hiểm Tím/Cam/Đỏ!)</div>
-          <div style="font-size:10.5px;color:#cbd5e1">Chắc chắn có ít nhất 1 Siêu Chiến Binh Tím 5★ trở lên!</div>
-        </div>
-        <button class="mini-act-btn" id="gacha-gem5" style="background:var(--gold);color:#000">💎 800</button>
-      </div>
-
-      <div style="font-weight:800;font-size:12px;color:var(--gold-bright);margin:10px 0 6px">⚡ Hồi Năng Lượng & Rương Trang Bị</div>
-      <div class="list-card-row">
-        <div style="flex:1">
-          <div style="font-weight:800;font-size:12px">⚡ Bình Pin Sạc Nhanh 120W</div>
-          <div style="font-size:10.5px;color:#cbd5e1">Hồi ngay +120 Sét Vàng & +300 Sét Cam</div>
-        </div>
-        <button class="mini-act-btn" id="buy-energy">💎 50</button>
-      </div>
-
-      ${D.EQUIPS.filter(e => e.rarity >= 2).map(eq => `
-        <div class="list-card-row">
-          <div style="width:42px;height:42px">${ART.equipSVG(eq)}</div>
-          <div style="flex:1">
-            <div style="font-weight:800;font-size:12px;color:${D.RARITIES[eq.rarity].color}">${eq.name}</div>
-            <div style="font-size:10px;color:#cbd5e1">+${eq.hp} HP • +${eq.ad} AD • +${eq.ap} AP • +${eq.arm} Giáp • +${eq.mr} KP</div>
-          </div>
-          <button class="mini-act-btn" data-buy-eq="${eq.id}">🪙 ${fmtNum(eq.price)}</button>
-        </div>
-      `).join('')}
-    `;
-
-    function showSummonResult(cards) {
-      openModal(`
-        <div style="text-align:center">
-          <div style="font-size:15px;font-weight:900;color:var(--gold-bright);margin-bottom:10px">✨ KẾT QUẢ TRIỆU HỒI ✨</div>
-          <div class="card-roster-grid" style="grid-template-columns:repeat(${Math.min(3, cards.length)},1fr);margin-bottom:12px">
-            ${cards.map(c => ART.renderCardHTML(c, { showName: true })).join('')}
-          </div>
-          <button class="primary-btn gold-btn" id="m-sum-ok">Thu nhận vào Túi</button>
-        </div>
-      `);
-      document.getElementById('m-sum-ok').onclick = () => { closeModal(); renderScreen(); };
-    }
-
-    const scBtn = document.getElementById('shop-open-codex');
-    if (scBtn) scBtn.onclick = () => { SFX.click(); ui.bagTab = 'codex'; navigate('bag'); };
-
-    document.getElementById('gacha-friend').onclick = () => {
-      if (state.friendPts < 100) { toast('⚠️ Chưa đủ 100 Điểm Tình Bạn! Hãy sang mục BẠN BÈ nhận tim!'); return; }
-      state.friendPts -= 100;
-      const pool = D.HEROES.filter(h => h.baseRarity <= 2);
-      const h = pool[Math.floor(Math.random() * pool.length)];
-      const c = makeCard(h.id, 1, h.baseRarity);
-      state.cards.push(c);
-      SFX.heroSignature(c.heroId);
-      saveGame();
-      showSummonResult([c]);
-    };
-
-    function rollPremiumCard(guaranteedHigh = false) {
-      const elites = D.HEROES.filter(h => !h.fodder);
-      const r = Math.random();
-      let minRar = guaranteedHigh ? 3 : (r < 0.07 ? 5 : r < 0.22 ? 4 : r < 0.55 ? 3 : 2);
-      const pool = elites.filter(h => h.baseRarity <= minRar);
-      const pick = pool[Math.floor(Math.random() * pool.length)] || elites[0];
-      return makeCard(pick.id, 1, Math.max(pick.baseRarity, minRar));
-    }
-
-    document.getElementById('gacha-gem1').onclick = () => {
-      if (state.gems < 180) { toast('⚠️ Không đủ 180 Ngọc Đỏ! Hãy nhận miễn phí ở mục Giftcode!'); return; }
-      state.gems -= 180;
-      const c = rollPremiumCard(false);
-      state.cards.push(c);
-      SFX.evolveAscend(c.heroId, c.rarity);
-      saveGame();
-      showSummonResult([c]);
-    };
-
-    document.getElementById('gacha-gem5').onclick = () => {
-      if (state.gems < 800) { toast('⚠️ Không đủ 800 Ngọc Đỏ! Nhập Giftcode ZELDAPHONE nhận ngay 1.500 Ngọc!'); return; }
-      state.gems -= 800;
-      const list = [rollPremiumCard(true), rollPremiumCard(false), rollPremiumCard(false), rollPremiumCard(false), rollPremiumCard(false)];
-      list.forEach(c => state.cards.push(c));
-      SFX.evolveAscend(list[0].heroId, list[0].rarity);
-      saveGame();
-      showSummonResult(list);
-    };
-
-    document.getElementById('buy-energy').onclick = () => {
-      if (state.gems < 50) { toast('⚠️ Không đủ 50 Ngọc Đỏ!'); return; }
-      state.gems -= 50;
-      state.pveEn += 120;
-      state.pvpEn += 300;
-      SFX.heal();
-      saveGame();
-      toast('⚡ Đã sạc đầy +120 Sét Vàng & +300 Sét Cam!');
-      renderScreen();
-    };
-
-    root.querySelectorAll('[data-buy-eq]').forEach(btn => {
-      btn.onclick = () => {
-        const eq = getEquip(btn.dataset.buyEq);
-        if (state.gold < eq.price) { toast('Chưa đủ Vàng!'); return; }
-        state.gold -= eq.price;
-        state.equipBag.push(eq.id);
-        SFX.equipWear();
-        SFX.coinGain();
-        saveGame();
-        toast(`Đã mua ${eq.name} vào Túi Đồ!`);
-        renderHUD();
-      };
-    });
-  }
-
-  function renderFriends(root) {
-    const today = new Date().toISOString().slice(0, 10);
-    const gifted = state.friendGiftedDay === today;
-
-    root.innerHTML = `
-      <div class="sec-head">
-        <span class="sec-title">🤝 CHIẾN HỮU ZELDA PHONE</span>
-        <button class="mini-act-btn" id="btn-gift-all" ${gifted ? 'disabled style="opacity:0.45"' : ''}>
-          ${gifted ? '✓ Đã tặng hôm nay' : '💝 Tặng & Nhận +250 Điểm'}
+    const navBarHTML = `
+      <div class="plaza-seg-bar">
+        <button class="plaza-seg-btn ${tab === 'shop' ? 'active' : ''}" data-plaza-tab="shop">
+          <img src="ui/nav_shop.webp" alt="">
+          <span>CỬA HÀNG</span>
+        </button>
+        <button class="plaza-seg-btn ${tab === 'top' ? 'active' : ''}" data-plaza-tab="top">
+          <img src="ui/nav_top.webp" alt="">
+          <span>TOP #${myRank}</span>
+        </button>
+        <button class="plaza-seg-btn ${tab === 'friends' ? 'active' : ''}" data-plaza-tab="friends">
+          ${!gifted ? '<span class="upd-dot" style="top:2px;right:3px"></span>' : ''}
+          <img src="ui/nav_friends.webp" alt="">
+          <span>BẠN BÈ</span>
         </button>
       </div>
-      <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px">
-        Các chiến hữu thân thiết luôn cho bạn mượn thẻ <b>Đội Trưởng</b> vào <b>Ô thứ 6</b> khi vượt ải <b>ĐI SĂN</b>!
-      </div>
-      ${D.FRIENDS.map(f => {
-        const fh = getHero(f.heroId);
-        return `<div class="list-card-row">
-          <div style="width:54px">${ART.renderCardHTML({ heroId: f.heroId, rarity: f.rarity, lv: f.heroLv })}</div>
-          <div style="flex:1">
-            <div style="font-weight:800;font-size:12.5px;color:var(--gold-bright)">${f.name} <span style="font-size:10px;color:#94a3b8">LV.${f.lv}</span></div>
-            <div style="font-size:11px;color:${D.RARITIES[f.rarity].color}">Đội trưởng: ${fh.name} (${D.RARITIES[f.rarity].stars}★ LV.${f.heroLv})</div>
-            <div style="font-size:10px;color:#94a3b8;margin-top:2px">"${f.quote}"</div>
-          </div>
-        </div>`;
-      }).join('')}
     `;
 
-    document.getElementById('btn-gift-all').onclick = () => {
-      state.friendGiftedDay = today;
-      state.friendPts += 250;
-      SFX.heal();
+    let bodyHTML = '';
+
+    if (tab === 'shop') {
+      const filter = ui.shopEqFilter || 'all';
+      const equips = D.EQUIPS.filter(e => {
+        if (e.rarity < 2) return false;
+        if (filter === 'high') return e.rarity >= 4;
+        if (filter === 'mid')  return e.rarity <= 3;
+        return true;
+      }).sort((a, b) => b.rarity - a.rarity || b.price - a.price);
+
+      const shortStat = (eq) => {
+        const s = [];
+        if (eq.ad)  s.push(`+${eq.ad} Công VL`);
+        if (eq.ap)  s.push(`+${eq.ap} Phép`);
+        if (eq.hp)  s.push(`+${eq.hp} Máu`);
+        if (eq.arm) s.push(`+${eq.arm} Giáp`);
+        if (eq.mr)  s.push(`+${eq.mr} KP`);
+        return s.slice(0, 3).join(' • ');
+      };
+
+      bodyHTML = `
+        <!-- THANH TÀI NGUYÊN PHỤ & THƯ VIỆN TƯỚNG -->
+        <div style="display:flex;justify-content:space-between;align-items:center;background:#0a0e16;border:1px solid #263246;border-radius:8px;padding:6px 9px;margin-bottom:8px;font-size:10.5px">
+          <span>🤝 Tình Bạn: <b style="color:#4ade80">${fmtNum(state.friendPts)}</b> ${!gifted ? `<button class="mini-act-btn" id="plaza-jump-gift" style="padding:1px 6px;font-size:9.5px;margin-left:4px">+250 Miễn phí</button>` : ''}</span>
+          <button class="mini-act-btn" id="shop-open-codex">📖 Thư viện ${D.HEROES.length} Tướng</button>
+        </div>
+
+        <!-- PHÂN KHU 1: ĐÀI CHIÊU MỘ CHIẾN BINH -->
+        <div class="plaza-sec-lbl" style="margin-top:0">
+          <span>✨ ĐÀI CHIÊU MỘ CHIẾN BINH</span>
+          <span style="font-size:9.8px;color:#94a3b8;font-weight:700">60 Tướng Chibi 3D</span>
+        </div>
+
+        <div class="plaza-hero-gacha">
+          <div style="flex:1;min-width:0">
+            <div style="font-size:10px;font-weight:900;color:#facc15;letter-spacing:0.4px">GÓI ĐỀ XUẤT • BẢO HIỂM TÍM / CAM / ĐỎ</div>
+            <div style="font-size:13px;font-weight:900;color:#fff7d6;margin:1px 0">👑 Đại Triệu Hồi Lõi Rồng x5</div>
+            <div style="font-size:10px;color:#cbd5e1">Chắc chắn ra ít nhất 1 Siêu Tướng 5★–7★!</div>
+          </div>
+          <button class="primary-btn gold-btn" id="gacha-gem5" style="width:auto;padding:8px 13px;font-size:12px;flex-shrink:0">💎 800</button>
+        </div>
+
+        <div class="plaza-grid2">
+          <div class="plaza-box-card" style="border-color:#15803d">
+            <div>
+              <div style="font-weight:900;font-size:11.5px;color:#4ade80">🤝 Quay Tình Bạn x1</div>
+              <div style="font-size:9.8px;color:#cbd5e1;margin-top:2px">Thẻ 2★–4★ dùng làm phôi Cường Hóa</div>
+            </div>
+            <button class="mini-act-btn" id="gacha-friend" style="justify-content:center;width:100%">Quay (100 🤝)</button>
+          </div>
+          <div class="plaza-box-card" style="border-color:#0284c7">
+            <div>
+              <div style="font-weight:900;font-size:11.5px;color:#38bdf8">💎 Triệu Hồi Đơn x1</div>
+              <div style="font-size:9.8px;color:#cbd5e1;margin-top:2px">Thử vận may mở Siêu Tướng 4★–7★</div>
+            </div>
+            <button class="mini-act-btn" id="gacha-gem1" style="justify-content:center;width:100%">Quay (💎 180)</button>
+          </div>
+        </div>
+
+        <!-- PHÂN KHU 2: TRẠM TIẾP TẾ NHANH -->
+        <div class="plaza-sec-lbl">
+          <span>⚡ TIẾP TẾ NĂNG LƯỢNG &amp; BÚA RÈN</span>
+          <span style="font-size:9.8px;color:#fde047;font-weight:800">🔨 Đang có: ${state.hammers} Búa</span>
+        </div>
+        <div class="plaza-grid2">
+          <div class="plaza-box-card">
+            <div>
+              <div style="font-weight:900;font-size:11.5px;color:#fde047">⚡ Sạc Nhanh 120W</div>
+              <div style="font-size:9.8px;color:#cbd5e1;margin-top:2px">+120 Sét Vàng &amp; +300 Sét Cam</div>
+            </div>
+            <button class="mini-act-btn" id="buy-energy" style="justify-content:center;width:100%">Mua (💎 50)</button>
+          </div>
+          <div class="plaza-box-card">
+            <div>
+              <div style="font-weight:900;font-size:11.5px;color:#fb923c">🔨 Túi 5 Búa Rèn</div>
+              <div style="font-size:9.8px;color:#cbd5e1;margin-top:2px">Đập trang bị MOBA lên +15</div>
+            </div>
+            <button class="mini-act-btn" id="shop-buy-hammers" style="justify-content:center;width:100%">Mua (💎 60)</button>
+          </div>
+        </div>
+
+        <!-- PHÂN KHU 3: KHO TRANG BỊ MOBA (LƯỚI 2 CỘT TRỰC QUAN + BỘ LỌC) -->
+        <div class="plaza-sec-lbl">
+          <span>🛡️ TIỆM TRANG BỊ MOBA</span>
+          <div style="display:flex;gap:4px">
+            <button class="mini-act-btn" data-eq-filter="all" style="padding:2px 7px;font-size:9.5px;${filter==='all'?'background:var(--gold);color:#000':''}">Tất cả</button>
+            <button class="mini-act-btn" data-eq-filter="high" style="padding:2px 7px;font-size:9.5px;${filter==='high'?'background:var(--gold);color:#000':''}">6★–7★</button>
+            <button class="mini-act-btn" data-eq-filter="mid" style="padding:2px 7px;font-size:9.5px;${filter==='mid'?'background:var(--gold);color:#000':''}">4★–5★</button>
+          </div>
+        </div>
+
+        <div class="plaza-grid2">
+          ${equips.map(eq => `
+            <div class="plaza-eq-card" style="border-color:${D.RARITIES[eq.rarity].color}55">
+              <div style="display:flex;gap:7px;align-items:center">
+                <div style="width:42px;height:42px;flex-shrink:0">${ART.equipSVG(eq)}</div>
+                <div style="min-width:0;flex:1">
+                  <div style="font-weight:900;font-size:10.8px;color:${D.RARITIES[eq.rarity].color};line-height:1.25">${eq.name}</div>
+                  <div style="font-size:9.2px;color:#4ade80;margin-top:2px">${shortStat(eq)}</div>
+                </div>
+              </div>
+              ${eq.passive ? `<div style="font-size:8.8px;color:#94a3b8;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${eq.passive}</div>` : ''}
+              <button class="mini-act-btn" data-buy-eq="${eq.id}" style="justify-content:center;width:100%">🪙 ${fmtNum(eq.price)}</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } else if (tab === 'top') {
+      const p1 = allRanks[0], p2 = allRanks[1], p3 = allRanks[2];
+      const rest = allRanks.slice(3);
+
+      bodyHTML = `
+        <!-- THANH HẠNG CỦA BẠN NỔI BẬT TRÊN ĐẦU -->
+        <div class="list-card-row" style="border-color:var(--gold);background:linear-gradient(90deg,#241b0c,#131926);margin-bottom:9px">
+          <div>
+            <div style="font-size:10px;font-weight:900;color:var(--gold-bright)">THỨ HẠNG HIỆN TẠI CỦA BẠN</div>
+            <div style="font-size:13.5px;font-weight:900;color:#fff">Hạng #${myRank} • <span style="color:#fde047">🏆 ${fmtNum(state.trophies)} Cúp</span></div>
+            <div style="font-size:10px;color:#cbd5e1">👊 Đội hình: ${fmtNum(myEntry.power)} Lực chiến</div>
+          </div>
+          <button class="primary-btn gold-btn" id="top-go-pvp" style="width:auto;padding:7px 11px;font-size:11px">⚔️ Leo Top PvP</button>
+        </div>
+
+        <!-- BỤC VINH DANH TOP 3 HUYỀN THOẠI -->
+        <div class="plaza-podium">
+          ${[
+            { p: p2, r: 2, cls: 'r2', badge: '🥈 HẠNG 2', col: '#e2e8f0' },
+            { p: p1, r: 1, cls: 'r1', badge: '👑 QUÁN QUÂN', col: '#fde047' },
+            { p: p3, r: 3, cls: 'r3', badge: '🥉 HẠNG 3', col: '#fb923c' }
+          ].map(({ p, cls, badge, col }) => p ? `
+            <div class="podium-col ${cls}" style="${p.isMe ? 'outline:2px solid #4ade80' : ''}">
+              <div style="font-size:9.2px;font-weight:900;color:${col}">${badge}</div>
+              <div style="font-size:11px;font-weight:900;color:#fff;margin:3px 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.name}</div>
+              <div style="font-size:9.2px;color:#94a3b8">LV.${p.lv} • 👊 ${fmtNum(p.power)}</div>
+              <div style="font-size:11px;font-weight:900;color:#fde047;margin-top:3px">🏆 ${fmtNum(p.trophies)}</div>
+            </div>
+          ` : '').join('')}
+        </div>
+
+        <!-- BẢNG XẾP HẠNG TỪ #4 TRỞ ĐI -->
+        ${rest.map((p, i) => {
+          const rankNum = i + 4;
+          return `
+            <div class="list-card-row" style="${p.isMe ? 'border-color:var(--gold);background:#1f1a10' : ''}">
+              <div style="width:30px;font-weight:900;font-size:12.5px;color:${p.isMe ? '#fde047' : '#94a3b8'}">#${rankNum}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:800;font-size:12px;color:${p.isMe ? 'var(--gold-bright)' : 'var(--ivory)'}">${p.name} <span style="font-size:10px;color:#94a3b8">LV.${p.lv}</span></div>
+                <div style="font-size:10px;color:#cbd5e1">👊 Lực chiến: ${fmtNum(p.power)}</div>
+              </div>
+              <div style="font-weight:800;font-size:12px;color:#fde047">🏆 ${fmtNum(p.trophies)}</div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    } else {
+      // TAB BẠN BÈ: QUÀ TÌNH BẠN + CHỌN TRỢ CHIẾN Ô THỨ 6 TRỰC TIẾP!
+      bodyHTML = `
+        <div class="list-card-row" style="border-color:#4ade80;background:linear-gradient(90deg,#0f2419,#111827);margin-bottom:8px">
+          <div style="flex:1">
+            <div style="font-size:11.5px;font-weight:900;color:#4ade80">🤝 Điểm Tình Bạn: ${fmtNum(state.friendPts)}</div>
+            <div style="font-size:10px;color:#cbd5e1">Nhận tim mỗi ngày để quay thẻ ở Cửa Hàng &amp; chọn Chiến Hữu trợ chiến Ô thứ 6!</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
+            <button class="mini-act-btn" id="btn-gift-all" ${gifted ? 'disabled style="opacity:0.48"' : 'style="background:var(--gold);color:#000"'}>
+              ${gifted ? '✓ Đã nhận +250' : '💝 Nhận +250 🤝'}
+            </button>
+            <button class="mini-act-btn" id="fr-go-summon" style="justify-content:center;font-size:9.5px">Quay thẻ &raquo;</button>
+          </div>
+        </div>
+
+        <div class="plaza-sec-lbl" style="margin-top:2px">
+          <span>🛡️ CHỌN ĐỘI TRƯỞNG TRỢ CHIẾN Ô THỨ 6</span>
+          <span style="font-size:9.5px;color:#93c5fd">Đi Săn &amp; Săn Boss</span>
+        </div>
+
+        ${D.FRIENDS.map(f => {
+          const fh = getHero(f.heroId);
+          const isSel = (ui.selectedFriendId || 'f1') === f.id;
+          return `
+            <div class="list-card-row" style="border-color:${isSel ? '#facc15' : '#242e40'};background:${isSel ? '#1c170d' : '#10151f'}">
+              <div style="width:54px;flex-shrink:0">${ART.renderCardHTML({ heroId: f.heroId, rarity: f.rarity, lv: f.heroLv })}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:900;font-size:12px;color:var(--gold-bright)">${f.name} <span style="font-size:10px;color:#94a3b8">LV.${f.lv}</span></div>
+                <div style="font-size:10.5px;font-weight:800;color:${D.RARITIES[f.rarity].color}">${fh.name} (${D.RARITIES[f.rarity].stars}★ LV.${f.heroLv})</div>
+                <div style="font-size:9.5px;color:#94a3b8;margin-top:2px">"${f.quote}"</div>
+              </div>
+              <button class="mini-act-btn" data-pick-friend="${f.id}" style="flex-shrink:0;${isSel ? 'background:#166534;color:#bbf7d0;border-color:#4ade80' : ''}">
+                ${isSel ? '✓ Trợ chiến' : 'Chọn'}
+              </button>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    root.innerHTML = navBarHTML + bodyHTML;
+
+    root.querySelectorAll('[data-plaza-tab]').forEach(btn => {
+      btn.onclick = () => {
+        ui.plazaTab = btn.dataset.plazaTab;
+        renderScreen();
+      };
+    });
+
+    if (tab === 'shop') {
+      function showSummonResult(cards) {
+        openModal(`
+          <div style="text-align:center">
+            <div style="font-size:15px;font-weight:900;color:var(--gold-bright);margin-bottom:10px">✨ KẾT QUẢ TRIỆU HỒI ✨</div>
+            <div class="card-roster-grid" style="grid-template-columns:repeat(${Math.min(3, cards.length)},1fr);margin-bottom:12px">
+              ${cards.map(c => ART.renderCardHTML(c, { showName: true })).join('')}
+            </div>
+            <button class="primary-btn gold-btn" id="m-sum-ok">Thu nhận vào Túi</button>
+          </div>
+        `);
+        document.getElementById('m-sum-ok').onclick = () => { closeModal(); renderScreen(); };
+      }
+
+      function rollPremiumCard(guaranteedHigh = false) {
+        const elites = D.HEROES.filter(h => !h.fodder);
+        const r = Math.random();
+        const minRar = guaranteedHigh ? 3 : (r < 0.07 ? 5 : r < 0.22 ? 4 : r < 0.55 ? 3 : 2);
+        const pool = elites.filter(h => h.baseRarity <= minRar);
+        const pick = pool[Math.floor(Math.random() * pool.length)] || elites[0];
+        return makeCard(pick.id, 1, Math.max(pick.baseRarity, minRar));
+      }
+
+      const jmpGift = document.getElementById('plaza-jump-gift');
+      if (jmpGift) jmpGift.onclick = () => { ui.plazaTab = 'friends'; renderScreen(); };
+
+      const scBtn = document.getElementById('shop-open-codex');
+      if (scBtn) scBtn.onclick = () => { ui.bagTab = 'codex'; navigate('bag'); };
+
+      document.getElementById('gacha-friend').onclick = () => {
+        if (state.friendPts < 100) { toast('⚠️ Chưa đủ 100 Điểm Tình Bạn! Hãy chuyển sang tab BẠN BÈ nhận +250!'); return; }
+        state.friendPts -= 100;
+        const pool = D.HEROES.filter(h => h.baseRarity <= 2);
+        const h = pool[Math.floor(Math.random() * pool.length)];
+        const c = makeCard(h.id, 1, h.baseRarity);
+        state.cards.push(c);
+        saveGame();
+        showSummonResult([c]);
+      };
+
+      document.getElementById('gacha-gem1').onclick = () => {
+        if (state.gems < 180) { toast('⚠️ Không đủ 180 Ngọc Đỏ! Hãy nhận miễn phí ở mục Quà & Code!'); return; }
+        state.gems -= 180;
+        const c = rollPremiumCard(false);
+        state.cards.push(c);
+        saveGame();
+        showSummonResult([c]);
+      };
+
+      document.getElementById('gacha-gem5').onclick = () => {
+        if (state.gems < 800) { toast('⚠️ Không đủ 800 Ngọc Đỏ! Nhập Giftcode ZELDA60 nhận ngay 4.000 Ngọc!'); return; }
+        state.gems -= 800;
+        const list = [rollPremiumCard(true), rollPremiumCard(false), rollPremiumCard(false), rollPremiumCard(false), rollPremiumCard(false)];
+        list.forEach(c => state.cards.push(c));
+        saveGame();
+        showSummonResult(list);
+      };
+
+      document.getElementById('buy-energy').onclick = () => {
+        if (state.gems < 50) { toast('⚠️ Không đủ 50 Ngọc Đỏ!'); return; }
+        state.gems -= 50;
+        state.pveEn += 120;
+        state.pvpEn += 300;
+        saveGame();
+        toast('⚡ Đã sạc đầy +120 Sét Vàng & +300 Sét Cam!');
+        renderScreen();
+      };
+
+      document.getElementById('shop-buy-hammers').onclick = () => {
+        if (state.gems < 60) { toast('⚠️ Cần 60 Ngọc Đỏ để mua Túi 5 Búa Rèn!'); return; }
+        state.gems -= 60;
+        state.hammers = (state.hammers || 0) + 5;
+        saveGame();
+        toast('🔨 Đã mua +5 Búa Rèn Thần Khí!');
+        renderScreen();
+      };
+
+      root.querySelectorAll('[data-eq-filter]').forEach(btn => {
+        btn.onclick = () => {
+          ui.shopEqFilter = btn.dataset.eqFilter;
+          renderScreen();
+        };
+      });
+
+      root.querySelectorAll('[data-buy-eq]').forEach(btn => {
+        btn.onclick = () => {
+          const eq = getEquip(btn.dataset.buyEq);
+          if (state.gold < eq.price) { toast('⚠️ Chưa đủ Vàng!'); return; }
+          state.gold -= eq.price;
+          state.equipBag.push(eq.id);
+          saveGame();
+          toast(`🛡️ Đã mua ${eq.name} vào Túi Đồ!`);
+          renderHUD();
+        };
+      });
+    } else if (tab === 'top') {
+      const goPvp = document.getElementById('top-go-pvp');
+      if (goPvp) goPvp.onclick = () => navigate('pvp');
+    } else {
+      const giftBtn = document.getElementById('btn-gift-all');
+      if (giftBtn) {
+        giftBtn.onclick = () => {
+          state.friendGiftedDay = today;
+          state.friendPts += 250;
+          saveGame();
+          toast('💝 Đã nhận +250 Điểm Tình Bạn!');
+          renderScreen();
+        };
+      }
+      const goSum = document.getElementById('fr-go-summon');
+      if (goSum) goSum.onclick = () => { ui.plazaTab = 'shop'; renderScreen(); };
+
+      root.querySelectorAll('[data-pick-friend]').forEach(btn => {
+        btn.onclick = () => {
+          ui.selectedFriendId = btn.dataset.pickFriend;
+          const f = D.FRIENDS.find(x => x.id === ui.selectedFriendId);
+          toast(`🤝 Đã chọn ${f ? f.name : 'Chiến Hữu'} trợ chiến Ô thứ 6!`);
+          renderScreen();
+        };
+      });
+    }
+  }
+
+  // ================= MỤC CÀI ĐẶT GÓC TRÊN (TÀI KHOẢN ĐA GAME • ĐẶT TÊN • ÂM THANH • GIFTCODE • CẬP NHẬT) =================
+  const GOOGLE_BTN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.6 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.4 14.6 2.5 12 2.5 6.8 2.5 2.5 6.8 2.5 12s4.3 9.5 9.5 9.5c5.5 0 9.1-3.8 9.1-9.2 0-.6-.1-1.1-.2-1.6H12z"/><path fill="#4285F4" d="M21.1 12.3c0-.6-.1-1.1-.2-1.6H12v3.9h5.5c-.3 1.4-1.3 2.7-2.7 3.5l3.1 2.4c1.9-1.8 3.2-4.6 3.2-8.2z"/><path fill="#FBBC05" d="M6 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3L2.8 7.2C2 8.7 1.6 10.3 1.6 12s.4 3.3 1.2 4.8L6 14.3z"/><path fill="#34A853" d="M12 21.5c2.6 0 4.8-.9 6.4-2.4l-3.1-2.4c-.9.6-2 .9-3.3.9-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.5c1.6 3.2 4.9 5.5 8.8 5.5z"/></svg>';
+
+  function escHtml(s) {
+    return String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  function openSettingsModal(authMode = 'login') {
+    const zc = window.ZeldaCloud;
+    const logged = !!(zc && zc.isLoggedIn());
+    const auth = logged ? zc.getAuth() : null;
+    const isReg = authMode === 'register';
+    const soundOn = SFX.isOn();
+    const allCodes = getAllAvailableGiftcodes();
+    const verTxt = window.UPDATER ? window.UPDATER.getVersionText() : 'v1.0.0';
+    const hasNewUpd = !!(window.UPDATER && window.UPDATER.hasUpdate && window.UPDATER.hasUpdate());
+    const linked = logged ? zc.getLinkedGames() : { hasNgulong: false, hasZombie: false };
+
+    const accountBlockHTML = logged ? `
+      <div class="zc-acc-box">
+        <div class="zc-avatar">
+          ${auth.picture ? `<img src="${escHtml(auth.picture)}" referrerpolicy="no-referrer" alt="">` : escHtml((auth.displayName || auth.username || 'Z').slice(0, 1).toUpperCase())}
+        </div>
+        <div style="min-width:0;flex:1">
+          <div style="font-size:12.5px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escHtml(auth.displayName)}</div>
+          <div style="font-size:10px;color:#93c5fd">@${escHtml(auth.username)} • ID: <b>${escHtml(auth.gameId || zc.deriveGameId(auth.username))}</b></div>
+          <div style="font-size:9.8px;color:${auth.localVault ? '#fbbf24' : '#86efac'};margin-top:1px">
+            ${auth.localVault ? '⚡ Lưu trên máy (tự lên mây khi có mạng)' : '🟢 Đã đồng bộ ZELDA CLOUD • ' + zc.timeAgo(auth.lastSync)}
+          </div>
+        </div>
+      </div>
+
+      <div class="zc-eco-tags">
+        <span class="zc-eco-chip on">✓ Zelda Arena (LV.${state.lv})</span>
+        <span class="zc-eco-chip ${linked.hasNgulong ? 'on' : ''}">${linked.hasNgulong ? `✓ Ngư Long (${linked.ngulongFish || ''} cá)` : '• Ngư Long Truyền Kỳ'}</span>
+        <span class="zc-eco-chip ${linked.hasZombie ? 'on' : ''}">${linked.hasZombie ? `✓ Zombie Phone (Khu ${linked.zombieZone || 1})` : '• Zombie Phone Smash'}</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:6px">
+        <button class="mini-act-btn" id="set-btn-sync" style="justify-content:center;padding:7px 8px;background:var(--gold);color:#000">☁ Sao lưu lên Mây ngay</button>
+        <button class="mini-act-btn" id="set-btn-logout" style="justify-content:center;padding:7px 8px;border-color:#ef4444;color:#fca5a5;background:#220d11">Đăng xuất</button>
+      </div>
+    ` : `
+      <div style="font-size:10.5px;color:#cbd5e1;line-height:1.42;margin-bottom:7px">
+        Đăng nhập chung tài khoản với <b>Ngư Long Truyền Kỳ</b>, <b>Zombie Phone Smash</b> &amp; <b>zeldaphone.store</b> để đồng bộ đám mây và đặt tên chiến binh:
+      </div>
+      <div class="set-seg-tabs">
+        <button class="set-seg-tab ${!isReg ? 'active' : ''}" id="set-tab-login">🔑 Đăng nhập</button>
+        <button class="set-seg-tab ${isReg ? 'active' : ''}" id="set-tab-reg">✨ Đăng ký &amp; Đặt tên</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <input id="set-auth-user" class="zc-input" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="Tên tài khoản (3–20 ký tự a-z, 0-9, _)">
+        ${isReg ? `<input id="set-auth-disp" class="zc-input" maxlength="20" value="${state.name !== 'ZeldaMaster' ? escHtml(state.name) : ''}" placeholder="Đặt tên nhân vật hiển thị trong game">` : ''}
+        <input id="set-auth-pass" class="zc-input" type="password" maxlength="40" placeholder="Mật khẩu (tối thiểu 4 ký tự)">
+        <div id="set-auth-err" style="color:#fb7185;font-size:10.5px;min-height:14px"></div>
+        <button class="primary-btn gold-btn" id="set-auth-submit" style="padding:8px 10px;font-size:12px">
+          ${isReg ? '✨ Tạo Tài Khoản &amp; Đặt Tên' : '🚀 Đăng Nhập &amp; Đồng Bộ'}
+        </button>
+        <button class="zc-google-btn" id="set-auth-google">${GOOGLE_BTN_SVG}<span>Đăng nhập bằng Google</span></button>
+      </div>
+    `;
+
+    openModal(`
+      <div class="set-modal-wrap">
+        <div class="sec-head" style="margin-bottom:0">
+          <span class="sec-title" style="display:flex;align-items:center;gap:6px">${ART.ico('gear', 16)} CÀI ĐẶT &amp; TÀI KHOẢN</span>
+          <button class="back-btn" id="set-close-btn">Đóng</button>
+        </div>
+
+        <!-- 1. ĐẶT TÊN CHIẾN BINH HIỂN THỊ -->
+        <div class="set-card gold-border">
+          <div class="set-card-head">
+            <span>${ART.ico('user', 14)} ĐẶT TÊN NHÂN VẬT TRONG GAME</span>
+            <span style="font-size:9.8px;color:#94a3b8">LV.${state.lv} • 🏆 ${fmtNum(state.trophies)}</span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <input id="set-name-inp" class="zc-input" maxlength="20" value="${escHtml(state.name)}" placeholder="Nhập tên nhân vật (2–20 ký tự)...">
+            <button class="mini-act-btn" id="set-save-name" style="flex-shrink:0;padding:0 12px;background:var(--gold);color:#000">Lưu tên</button>
+          </div>
+        </div>
+
+        <!-- 2. ĐĂNG NHẬP & ĐỒNG BỘ ĐA GAME ZELDA CLOUD -->
+        <div class="set-card">
+          <div class="set-card-head">
+            <span>${ART.ico('cloud', 15)} TÀI KHOẢN ĐỒNG BỘ ZELDA CLOUD</span>
+            <span style="font-size:9.5px;color:${logged ? '#86efac' : '#93c5fd'}">${logged ? 'Đã liên kết' : 'Đa game ZELDA'}</span>
+          </div>
+          ${accountBlockHTML}
+        </div>
+
+        <!-- 3. ÂM THANH & TỐC ĐỘ TRẬN ĐẤU -->
+        <div class="set-card">
+          <div class="set-card-head" style="margin-bottom:3px">
+            <span>${ART.ico(soundOn ? 'sound_on' : 'sound_off', 15)} ÂM THANH &amp; TỐC ĐỘ</span>
+          </div>
+          <div class="set-toggle-row">
+            <div>
+              <div style="font-size:11.5px;font-weight:800;color:#e2e8f0">Nhạc nền &amp; Hiệu ứng kỹ năng</div>
+              <div style="font-size:9.8px;color:#94a3b8">Bật hoặc tắt toàn bộ âm thanh trong game</div>
+            </div>
+            <button class="mini-act-btn set-pill-switch ${soundOn ? 'is-on' : 'is-off'}" id="set-toggle-sound">
+              ${ART.ico(soundOn ? 'sound_on' : 'sound_off', 13)}
+              <span>${soundOn ? 'Đang Bật' : 'Đang Tắt'}</span>
+            </button>
+          </div>
+          <div class="set-toggle-row">
+            <div>
+              <div style="font-size:11.5px;font-weight:800;color:#e2e8f0">Tốc độ đánh PvP &amp; Đi Ải</div>
+              <div style="font-size:9.8px;color:#94a3b8">Tua nhanh hoạt ảnh tung chiêu gấp 2 lần</div>
+            </div>
+            <button class="mini-act-btn set-pill-switch ${state.battleSpeed === 2 ? 'is-on' : 'is-off'}" id="set-toggle-speed">
+              <span>${state.battleSpeed === 2 ? '⏩ x2 Nhanh' : '▶ x1 Thường'}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. NHẬP MÃ QUÀ GIFTCODE -->
+        <div class="set-card">
+          <div class="set-card-head">
+            <span>${ART.ico('gift', 14)} NHẬP MÃ QUÀ GIFTCODE</span>
+            <span style="font-size:9.8px;color:#fde047">Đã nhận ${state.usedCodes.length}/${allCodes.length}</span>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:7px">
+            <input id="set-code-inp" class="zc-input" placeholder="Nhập mã Giftcode..." style="text-transform:uppercase">
+            <button class="mini-act-btn" id="set-claim-code" style="flex-shrink:0;padding:0 13px;background:var(--gold);color:#000">NHẬN</button>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <span style="font-size:9.8px;color:#94a3b8">Chạm nhận nhanh:</span>
+            ${allCodes.map(code => {
+              const used = state.usedCodes.includes(code);
+              return `<button class="mini-act-btn" data-set-qcode="${escHtml(code)}" ${used ? 'disabled style="opacity:0.42;padding:3px 7px;font-size:10px"' : 'style="padding:3px 7px;font-size:10px"'}>${used ? '✓ ' : ''}${escHtml(code)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+
+        <!-- 5. KIỂM TRA & CẬP NHẬT PHIÊN BẢN MỚI -->
+        <div class="set-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div style="min-width:0;flex:1">
+              <div style="font-size:11.5px;font-weight:900;color:var(--gold-bright);display:flex;align-items:center;gap:5px">
+                ${ART.ico('download', 14)} <span>CẬP NHẬT TRÒ CHƠI</span>
+                ${hasNewUpd ? '<span style="background:#dc2626;color:#fff;font-size:9px;padding:1px 6px;border-radius:99px">BẢN MỚI!</span>' : ''}
+              </div>
+              <div style="font-size:10px;color:#94a3b8;margin-top:2px">Phiên bản đang chạy: <b style="color:#e2e8f0">${escHtml(verTxt)}</b></div>
+            </div>
+            <button class="mini-act-btn" id="set-check-upd" style="flex-shrink:0;padding:6px 10px;${hasNewUpd ? 'background:var(--gold);color:#000' : ''}">
+              Kiểm tra ngay
+            </button>
+          </div>
+        </div>
+      </div>
+    `);
+
+    document.getElementById('set-close-btn').onclick = () => { closeModal(); renderScreen(); };
+
+    // 1. Lưu tên nhân vật
+    const saveNameHandler = async () => {
+      const inp = document.getElementById('set-name-inp');
+      const btn = document.getElementById('set-save-name');
+      const val = inp ? inp.value.trim() : '';
+      if (val.length < 2) { toast('⚠️ Tên nhân vật cần từ 2 đến 20 ký tự!'); return; }
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu...'; }
+      if (zc) {
+        const r = await zc.setPlayerName(val);
+        if (!r.ok) { toast('⚠️ ' + r.error); if (btn) { btn.disabled = false; btn.textContent = 'Lưu tên'; } return; }
+      } else {
+        state.name = val.slice(0, 20);
+        saveGame();
+      }
+      renderHUD();
+      toast(`✨ Đã đặt tên chiến binh: ${state.name}!`);
+      openSettingsModal(authMode);
+    };
+    document.getElementById('set-save-name').onclick = saveNameHandler;
+    document.getElementById('set-name-inp').onkeydown = e => { if (e.key === 'Enter') saveNameHandler(); };
+
+    // 2. Sự kiện Đăng nhập / Đăng ký / Google / Sao lưu / Đăng xuất
+    if (logged) {
+      document.getElementById('set-btn-sync').onclick = async e => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        b.textContent = '⏳ Đang sao lưu...';
+        const r = await zc.syncCloud(true);
+        if (!r || !r.ok) toast('⚠️ ' + ((r && r.error) || 'Chưa kết nối được máy chủ đám mây'));
+        openSettingsModal('login');
+      };
+      document.getElementById('set-btn-logout').onclick = () => {
+        zc.logout();
+        renderHUD();
+        openSettingsModal('login');
+      };
+    } else if (zc) {
+      document.getElementById('set-tab-login').onclick = () => openSettingsModal('login');
+      document.getElementById('set-tab-reg').onclick = () => openSettingsModal('register');
+      const setErr = msg => {
+        const el = document.getElementById('set-auth-err');
+        if (el) el.textContent = msg || '';
+      };
+      const doAuthSubmit = async () => {
+        const u = (document.getElementById('set-auth-user')?.value || '').trim().toLowerCase();
+        const p = document.getElementById('set-auth-pass')?.value || '';
+        const d = isReg ? (document.getElementById('set-auth-disp')?.value || '').trim() : '';
+        const btn = document.getElementById('set-auth-submit');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang kết nối ZELDA CLOUD...'; }
+        const r = isReg ? await zc.registerAccount(u, d, p) : await zc.loginAccount(u, p);
+        if (!r.ok) {
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = isReg ? '✨ Tạo Tài Khoản &amp; Đặt Tên' : '🚀 Đăng Nhập &amp; Đồng Bộ';
+          }
+          setErr(r.error);
+        }
+      };
+      document.getElementById('set-auth-submit').onclick = doAuthSubmit;
+      document.getElementById('set-auth-pass').onkeydown = e => { if (e.key === 'Enter') doAuthSubmit(); };
+      document.getElementById('set-auth-google').onclick = async e => {
+        const btn = e.currentTarget;
+        const old = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = '⏳ Đang mở xác thực Google...';
+        const r = await zc.loginWithGoogle();
+        if (!r.ok) {
+          btn.disabled = false;
+          btn.innerHTML = old;
+          if (!r.cancelled && r.error) setErr(r.error);
+        }
+      };
+    }
+
+    // 3. Bật / Tắt Âm Thanh & Tốc Độ x2
+    document.getElementById('set-toggle-sound').onclick = () => {
+      const nowOn = SFX.toggle();
+      toast(nowOn ? '🔊 Đã bật âm thanh & nhạc nền!' : '🔇 Đã tắt âm thanh & nhạc nền!');
+      openSettingsModal(authMode);
+    };
+    document.getElementById('set-toggle-speed').onclick = () => {
+      state.battleSpeed = state.battleSpeed === 2 ? 1 : 2;
       saveGame();
-      toast('💝 Đã nhận +250 Điểm Tình Bạn để quay thẻ miễn phí tại Cửa Hàng!');
-      renderScreen();
+      toast(state.battleSpeed === 2 ? '⏩ Đã bật tốc độ chiến đấu x2!' : '▶ Đã chuyển về tốc độ x1!');
+      openSettingsModal(authMode);
+    };
+
+    // 4. Nhập Giftcode
+    document.getElementById('set-claim-code').onclick = () => {
+      const v = document.getElementById('set-code-inp')?.value || '';
+      if (redeemGiftcode(v)) openSettingsModal(authMode);
+    };
+    document.getElementById('set-code-inp').onkeydown = e => {
+      if (e.key === 'Enter') {
+        if (redeemGiftcode(e.currentTarget.value)) openSettingsModal(authMode);
+      }
+    };
+    document.querySelectorAll('[data-set-qcode]').forEach(btn => {
+      btn.onclick = () => {
+        if (redeemGiftcode(btn.dataset.setQcode)) openSettingsModal(authMode);
+      };
+    });
+
+    // 5. Kiểm tra cập nhật
+    document.getElementById('set-check-upd').onclick = () => {
+      if (window.UPDATER) window.UPDATER.check(true);
     };
   }
 
@@ -3839,9 +4376,7 @@
   function bindGlobalControls() {
     // Khởi tạo bộ icon đúc kim loại / đá quý trên thanh Top HUD
     const setIco = (id, name, sz) => { const el = document.getElementById(id); if (el) el.innerHTML = ART.ico(name, sz); };
-    setIco('ico-upd-wrap', 'download', 15);
-    setIco('ico-sound-wrap', 'sound_on', 15);
-    setIco('ico-gift-wrap', 'gift', 14);
+    setIco('ico-gear-wrap', 'gear', 15);
     setIco('ico-exp-wrap', 'star_exp', 14);
     setIco('ico-pve-wrap', 'bolt_pve', 14);
     setIco('ico-pvp-wrap', 'bolt_pvp', 14);
@@ -3849,22 +4384,13 @@
     setIco('ico-coin-wrap', 'coin', 15);
 
     document.querySelectorAll('.nav-tab').forEach(btn => {
-      btn.onclick = () => { SFX.click(); navigate(btn.dataset.nav); };
+      btn.onclick = () => { navigate(btn.dataset.nav); };
     });
-    const updBtn = document.getElementById('btn-update');
-    if (updBtn) {
-      updBtn.onclick = () => {
-        SFX.click();
-        if (window.UPDATER) window.UPDATER.check(true);
-      };
-    }
-    document.getElementById('btn-sound').onclick = () => {
-      const on = SFX.toggle();
-      setIco('ico-sound-wrap', on ? 'sound_on' : 'sound_off', 15);
-      if (on) SFX.click();
-    };
-    document.getElementById('btn-guide').onclick = () => { SFX.click(); navigate('rewards'); };
-    document.getElementById('btn-quick-shop').onclick = () => { SFX.click(); navigate('shop'); };
+    const setBtn = document.getElementById('btn-settings');
+    if (setBtn) setBtn.onclick = () => openSettingsModal('login');
+    const profBtn = document.getElementById('btn-player-profile');
+    if (profBtn) profBtn.onclick = () => openSettingsModal('login');
+    document.getElementById('btn-quick-shop').onclick = () => { navigate('shop'); };
     document.getElementById('btn-refill').onclick = () => {
       SFX.click();
       openModal(`
@@ -3883,7 +4409,7 @@
         state.gems -= 50;
         state.pveEn += 120;
         state.pvpEn += 300;
-        SFX.heal();
+        SFX.click();
         saveGame();
         closeModal();
         renderHUD();
@@ -3910,10 +4436,120 @@
     }
   }
 
+  // Màn hình Load Game Dark-Fantasy nạp sẵn khung thẻ, nền hệ & hình 3D đội hình trước khi mở sảnh
+  function runBootLoader() {
+    const screenEl = document.getElementById('loading-screen');
+    if (!screenEl) return;
+    const fillEl = document.getElementById('load-fill');
+    const pctEl = document.getElementById('load-pct');
+    const statusEl = document.getElementById('load-status');
+    const tipEl = document.getElementById('load-tip');
+
+    const TIPS = [
+      '✦ Mẹo: Đặt Đỡ Đòn & Đấu Sĩ ở Hàng Trước để che chắn cho Xạ Thủ & Pháp Sư Hàng Sau!',
+      '✦ Mẹo: Xếp đủ hệ phái hoặc cặp tướng Duyên Phận để kích hoạt hào quang sức mạnh toàn đội!',
+      '✦ Mẹo: Dùng Búa Rèn đập trang bị lên +15 để tăng thêm +120% chỉ số và mở Nội Tại MOBA!',
+      '✦ Mẹo: Leo Tháp Thử Thách 100 Tầng càng cao, Rương Treo Máy AFK nhả Vàng & Búa càng lớn!',
+      '✦ Mẹo: Đừng quên bấm tay 2 Phép Bổ Trợ trên thanh điều khiển giữa trận để lật kèo quyết định!',
+      '✦ Mẹo: Nhập mã ZELDA60 tại mục Quà & Code để nhận Kiếm Ma 7★, Long Vương 7★ & Trang Phục!'
+    ];
+    if (tipEl) tipEl.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+
+    const squadHeroKeys = (state.squad || [])
+      .map(id => id && getCard(id))
+      .filter(Boolean)
+      .map(c => (state.activeSkins && state.activeSkins[c.heroId]) || c.heroId);
+
+    const urls = [
+      'ui/loading_bg.webp',
+      'frames/frame_white.webp', 'frames/frame_green.webp', 'frames/frame_blue.webp',
+      'frames/frame_purple.webp', 'frames/frame_orange.webp', 'frames/frame_red.webp',
+      'ui/elem/fire.webp', 'ui/elem/ice.webp', 'ui/elem/holy.webp', 'ui/elem/dark.webp',
+      'ui/elem/wind.webp', 'ui/elem/earth.webp', 'ui/elem/lightning.webp', 'ui/elem/poison.webp',
+      'ui/hub_boss.webp', 'ui/hub_tower.webp', 'ui/hub_cup.webp',
+      ...squadHeroKeys.map(k => `heroes_cut/${k}.webp`)
+    ];
+
+    let loadedCount = 0;
+    const total = urls.length;
+    urls.forEach(src => {
+      const img = new Image();
+      const done = () => { loadedCount++; };
+      img.onload = done;
+      img.onerror = done;
+      img.src = src;
+    });
+
+    const STAGES = [
+      [0,  'Đang mở cổng Đấu Trường Cổ Đại...'],
+      [28, 'Đang nạp Khung Thẻ & Pháp Trận 8 Hệ...'],
+      [62, 'Đang triệu hồi 60 Chiến Binh Chibi 3D...'],
+      [88, 'Đang đồng bộ Tuyệt Kỹ & Âm Thanh...'],
+      [100,'Sẵn sàng chiến đấu!']
+    ];
+
+    const t0 = performance.now();
+    const minDuration = 1650;
+    let shownPct = 0;
+
+    function tick(now) {
+      const elapsed = now - t0;
+      const timeCap = Math.min(1, elapsed / minDuration);
+      const assetRatio = total > 0 ? (loadedCount / total) : 1;
+      const effectiveAsset = elapsed > 2600 ? 1 : Math.max(timeCap * 0.85, assetRatio);
+      const targetPct = Math.min(100, Math.round(Math.min(timeCap, effectiveAsset) * 100));
+
+      shownPct = Math.min(100, Math.max(shownPct, targetPct));
+      if (fillEl) fillEl.style.width = shownPct + '%';
+      if (pctEl) pctEl.textContent = shownPct + '%';
+      if (statusEl) {
+        for (let i = STAGES.length - 1; i >= 0; i--) {
+          if (shownPct >= STAGES[i][0]) { statusEl.textContent = STAGES[i][1]; break; }
+        }
+      }
+
+      if (shownPct < 100) {
+        requestAnimationFrame(tick);
+      } else {
+        setTimeout(() => {
+          screenEl.classList.add('is-done');
+          setTimeout(() => screenEl.remove(), 520);
+        }, 180);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
     loadSave();
+    if (window.ZeldaCloud) {
+      window.ZeldaCloud.init({
+        getState: () => state,
+        applyState: (cloudObj) => applyCloudState(cloudObj),
+        setLocalName: (newName) => {
+          state.name = String(newName || 'ZeldaMaster').slice(0, 20);
+          saveGame(true);
+          renderHUD();
+          if (currentScreen === 'plaza' && ui.plazaTab === 'top') renderScreen();
+        },
+        calcPower: () => calcSquadPower(),
+        onAuthChange: (authObj) => {
+          if (authObj && authObj.displayName && state && state.name === 'ZeldaMaster') {
+            state.name = String(authObj.displayName).slice(0, 20);
+            saveGame(true);
+          }
+          if (state) renderHUD();
+        },
+        toast,
+        openModal,
+        closeModal,
+        setModalLocked: (locked) => { modalLocked = !!locked; },
+        reopenSettings: () => openSettingsModal('login')
+      });
+    }
     bindGlobalControls();
     renderScreen();
+    runBootLoader();
     tickTimer = setInterval(updateEnergyTimers, 1000);
     if (window.UPDATER) {
       window.UPDATER.init({

@@ -135,6 +135,18 @@ window.ART = (() => {
       synergy: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="ui-svg">
         <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#1e1b4b" stroke="#facc15" stroke-width="1.6"/>
         <polygon points="12,6 17,12 12,18 7,12" fill="#f59e0b"/>
+      </svg>`,
+      gear: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="ui-svg">
+        <defs><linearGradient id="gr_${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="55%" stop-color="#d4b06a"/><stop offset="100%" stop-color="#78350f"/></linearGradient></defs>
+        <path d="M10.4 2.3h3.2l.5 2.4c.6.2 1.1.5 1.6.9l2.3-.8 1.6 2.8-1.8 1.6c.1.5.1 1.1 0 1.6l1.8 1.6-1.6 2.8-2.3-.8c-.5.4-1 .7-1.6.9l-.5 2.4h-3.2l-.5-2.4c-.6-.2-1.1-.5-1.6-.9l-2.3.8-1.6-2.8 1.8-1.6c-.1-.5-.1-1.1 0-1.6L4.4 7.6 6 4.8l2.3.8c.5-.4 1-.7 1.6-.9l.5-2.4z" fill="url(#gr_${u})" stroke="#1c1305" stroke-width="1.3" stroke-linejoin="round"/>
+        <circle cx="12" cy="12" r="3.4" fill="#0c1018" stroke="#fef3c7" stroke-width="1.3"/>
+      </svg>`,
+      cloud: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="ui-svg">
+        <path d="M6.8 18.5h10.7a4.2 4.2 0 0 0 .4-8.4A5.8 5.8 0 0 0 6.7 8.4a4.6 4.6 0 0 0 .1 10.1z" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>`,
+      user: `<svg viewBox="0 0 24 24" width="${size}" height="${size}" class="ui-svg">
+        <circle cx="12" cy="8" r="4" fill="#e8c87d" stroke="#451a03" stroke-width="1.3"/>
+        <path d="M4.5 19.5c0-3.5 3.3-6 7.5-6s7.5 2.5 7.5 6" fill="#d4b06a" stroke="#451a03" stroke-width="1.3" stroke-linecap="round"/>
       </svg>`
     };
     return map[name] || map.star_exp;
@@ -211,6 +223,12 @@ window.ART = (() => {
     return `left:${pct(-f.l / f.w * 100)};top:${pct(-f.t / f.h * 100)};width:${pct(10000 / f.w)};height:${pct(10000 / f.h)}`;
   }
 
+  const ROLE_ELEM = { tank: 'earth', warrior: 'wind', archer: 'holy', mage: 'dark', support: 'holy' };
+  function heroElem(hero) {
+    const t = window.VFX && window.VFX.HERO_THEME && window.VFX.HERO_THEME[hero.id];
+    return (t && t.elem) || (hero.id.startsWith('boss_') ? 'dark' : ROLE_ELEM[hero.role] || 'holy');
+  }
+
   function renderCardHTML(inst, opts = {}) {
     const hero = window.GAME_DATA.HEROES.find(h => h.id === inst.heroId) ||
                  (window.GAME_DATA.WORLD_BOSSES && window.GAME_DATA.WORLD_BOSSES.find(b => b.id === inst.heroId)) ||
@@ -227,7 +245,7 @@ window.ART = (() => {
            data-uid="${inst.uid || ''}">
         <div class="zcard-stage">
           <div class="zcard-window">
-            <img src="heroes/${artKey}.webp" onerror="this.src='heroes/${hero.id}.webp'" alt="${hero.name}" class="zcard-bg-img">
+            <img src="ui/elem/${heroElem(hero)}.webp" alt="" class="zcard-bg-img">
           </div>
           <img src="frames/frame_${rar.code}.webp" alt="" class="zcard-frame-img" style="${frameStyle(rar.code)}">
           <div class="zcard-popout-layer">

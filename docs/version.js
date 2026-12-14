@@ -1,12 +1,11 @@
 // Do tools/release.mjs tự động ghi lại mỗi lần phát hành bản mới.
 window.APP_VERSION_INFO = {
-  webVersion: '1.2.1',
-  apkCode: 3,
-  apkName: '1.2',
+  webVersion: '1.3.0',
+  apkCode: 4,
+  apkName: '1.3',
   notes: [
-    "Giao diện mới: khung thẻ đẹp hơn, thư viện 3 cột, banner Boss/Tháp/Cúp",
-    "Đội hình 5 ô đều nhau, đánh dấu Đội trưởng rõ ràng",
-    "Sân đấu mới: đấu trường đá về đêm",
-    "Vẽ lại toàn bộ hiệu ứng tuyệt kỹ"
+    "Thêm mục Cài đặt góc trên & Đăng nhập đồng bộ tài khoản đa game ZELDA CLOUD (Google / Tài khoản)",
+    "Đặt tên chiến binh, tua nhanh tốc độ trận đấu x2 & màn hình Load Game Dark-Fantasy mới",
+    "Gộp Cửa Hàng • Bảng TOP • Bạn Bè vào Hội Quán, tách mục Chinh Phục và hoàn thiện 60 Tướng Chibi 3D + 44 hiệu ứng tuyệt kỹ"
   ]
 };

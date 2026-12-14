@@ -1,27 +1,26 @@
 {
   "apk": {
-    "code": 3,
-    "name": "1.2",
+    "code": 4,
+    "name": "1.3",
     "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/Zelda-Arena.apk",
-    "size": "14,5 MB",
+    "size": "20,1 MB",
     "force": false,
     "notes": [
-      "Đại cập nhật 60 Tướng Chibi 3D, Khu 8 Thánh Địa Tinh Hà & Giftcode ZELDA60",
-      "3 Chế độ mới: Săn Đại Boss Thế Giới, Tháp 100 Tầng + Rương AFK & Cúp Chiến Thần 16 Đội",
-      "Kích Hệ & Duyên Phận, Phép Bổ Trợ bấm tay trong trận, Lò Rèn +15, Trang Phục 3D & Hub Dark-Fantasy mới"
+      "Thêm mục Cài đặt góc trên & Đăng nhập đồng bộ tài khoản đa game ZELDA CLOUD (Google / Tài khoản)",
+      "Đặt tên chiến binh, tua nhanh tốc độ trận đấu x2 & màn hình Load Game Dark-Fantasy mới",
+      "Gộp Cửa Hàng • Bảng TOP • Bạn Bè vào Hội Quán, tách mục Chinh Phục và hoàn thiện 60 Tướng Chibi 3D + 44 hiệu ứng tuyệt kỹ"
     ],
-    "date": "2026-12-13"
+    "date": "2026-12-14"
   },
   "web": {
-    "version": "1.2.1",
-    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.2.1.zip",
-    "minApk": 3,
-    "checksum": "793de45d665eec5051b9b0e51aa79469b9ff3f41d855f57c8fbb75632dda5511",
+    "version": "1.3.0",
+    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.3.0.zip",
+    "minApk": 4,
+    "checksum": "39e3c8fa65cf5ac34fb8b122c411dcea9ee0c554564835185e77092532c699a9",
     "notes": [
-      "Giao diện mới: khung thẻ đẹp hơn, thư viện 3 cột, banner Boss/Tháp/Cúp",
-      "Đội hình 5 ô đều nhau, đánh dấu Đội trưởng rõ ràng",
-      "Sân đấu mới: đấu trường đá về đêm",
-      "Vẽ lại toàn bộ hiệu ứng tuyệt kỹ"
+      "Thêm mục Cài đặt góc trên & Đăng nhập đồng bộ tài khoản đa game ZELDA CLOUD (Google / Tài khoản)",
+      "Đặt tên chiến binh, tua nhanh tốc độ trận đấu x2 & màn hình Load Game Dark-Fantasy mới",
+      "Gộp Cửa Hàng • Bảng TOP • Bạn Bè vào Hội Quán, tách mục Chinh Phục và hoàn thiện 60 Tướng Chibi 3D + 44 hiệu ứng tuyệt kỹ"
     ],
     "date": "2026-12-14"
   },

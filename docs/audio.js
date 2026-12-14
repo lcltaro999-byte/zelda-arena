@@ -12,13 +12,17 @@ window.SFX = (() => {
     'gun_shot', 'cannon_blast', 'explosion',
     'rock_smash', 'chain_rattle', 'dragon_roar', 'poison_boil',
     'clock_tick', 'rewind_whoosh',
-    'harp_strum', 'gong_bell', 'card_riffle', 'magic_shimmer'
+    'harp_strum', 'gong_bell', 'card_riffle', 'magic_shimmer',
+    // Tiếng mới tạo bằng ElevenLabs
+    'elem_fire', 'elem_ice', 'elem_holy', 'elem_dark', 'elem_wind', 'elem_earth', 'elem_lightning', 'elem_poison', 'skill_heal', 'skill_shield',
+    'ui_victory', 'ui_defeat', 'ult_cast', 'ui_levelup', 'ui_summon', 'ui_forge', 'ui_coin', 'ui_evolve'
   ];
 
   let ctx = null;
   let dryBus = null;
   let wetBus = null;
   let muted = false;
+  try { muted = localStorage.getItem('zelda_arena_muted_v1') === '1'; } catch (e) {}
 
   const rawBytes = {};
   const decodedBuffers = {};
@@ -198,23 +202,69 @@ window.SFX = (() => {
     });
   }
 
-  // Click giao diện nhẹ gọn
-  function uiTap(freq = 640, slide = 860, dur = 0.04, vol = 0.07) {
+  // Một âm thanh Click giao diện duy nhất, ấm gọn chuẩn RPG (có khóa chống lặp 55ms để 1 cú chạm chỉ phát đúng 1 tiếng!)
+  let lastClickMs = 0;
+  function unifiedClick() {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - lastClickMs < 55) return;
+    lastClickMs = now;
     const c = ensure();
     if (!c) return;
     const t0 = c.currentTime;
-    const osc = c.createOscillator();
-    const g = c.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, t0);
-    osc.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g);
-    g.connect(dryBus || c.destination);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.01);
+
+    // Thân âm trầm ấm kiểu nút gỗ-vàng cổ điển
+    const body = c.createOscillator();
+    const gBody = c.createGain();
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(540, t0);
+    body.frequency.exponentialRampToValueAtTime(290, t0 + 0.036);
+    gBody.gain.setValueAtTime(0.0001, t0);
+    gBody.gain.linearRampToValueAtTime(0.11, t0 + 0.003);
+    gBody.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.036);
+    body.connect(gBody);
+    gBody.connect(dryBus || c.destination);
+    body.start(t0);
+    body.stop(t0 + 0.042);
+
+    // Điểm nhấn gõ sắc nét cực ngắn ở đầu tiếng click
+    const snap = c.createOscillator();
+    const gSnap = c.createGain();
+    snap.type = 'sine';
+    snap.frequency.setValueAtTime(1260, t0);
+    snap.frequency.exponentialRampToValueAtTime(720, t0 + 0.014);
+    gSnap.gain.setValueAtTime(0.0001, t0);
+    gSnap.gain.linearRampToValueAtTime(0.055, t0 + 0.002);
+    gSnap.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.014);
+    snap.connect(gSnap);
+    gSnap.connect(dryBus || c.destination);
+    snap.start(t0);
+    snap.stop(t0 + 0.018);
+  }
+
+  // Tự động đồng bộ mọi thao tác chạm nút / thẻ / tab trên toàn bộ giao diện về đúng 1 tiếng Click duy nhất
+  if (typeof document !== 'undefined') {
+    const CLICKABLE_SEL = [
+      'button', '.nav-tab', '.hub-plaque-btn', '.hub-portal-card', '.sub-tab',
+      '.eq-slot', '.synergy-strip', '.afk-left', '.bg-update-pill',
+      '[data-go]', '[data-open-slot]', '[data-pick-slot]', '[data-choose-card]',
+      '[data-fcell]', '[data-dtab]', '[data-btab]', '[data-eq-slot]', '[data-wear-eq]',
+      '[data-codex-hero]', '[data-bag-card]', '[data-chap]', '[data-pvp-swap]',
+      '[data-wb-tab]', '[data-wb-claim]', '[data-fg-card]', '[data-fg-slot]',
+      '[data-buy-skin]', '[data-toggle-skin]', '[data-buy-eq]', '[data-pick-sp]',
+      '[data-switch-slot]', '[data-sel-fr]', '[data-quick-code]', '[data-claim-q]',
+      '[data-fodder-uid]', '[data-altar-slot]', '[data-pick-altar]'
+    ].join(',');
+
+    document.addEventListener('click', (e) => {
+      const t = e.target && e.target.closest ? e.target.closest(CLICKABLE_SEL) : null;
+      if (!t || t.disabled) return;
+      // Nút Bật/Tắt loa tự xử lý riêng để khi tắt loa thì im lặng ngay
+      if (t.id === 'btn-sound') return;
+      // Nút tung Phép Bổ Trợ đang sẵn sàng hoặc nút Biểu diễn chiêu thức trong sàn đấu phát tiếng chiêu thật
+      if (t.id === 'btn-replay-demo' || t.id === 'btn-replay-basic') return;
+      if (t.classList && t.classList.contains('spell-battle-btn') && !t.classList.contains('on-cd')) return;
+      unifiedClick();
+    }, true);
   }
 
   // ================= ÂM HIỆU ĐỜI THỰC ĐẶC TRƯNG 48 VỊ TƯỚNG =================
@@ -508,6 +558,7 @@ window.SFX = (() => {
       const db = window.GAME_DATA || window.DATA;
       const hero = (db && db.HEROES) ? db.HEROES.find((h) => h.id === heroId) : null;
       const vfx = (hero && hero.skill && hero.skill.vfx) ? hero.skill.vfx : 'sky_sword';
+      play('ult_cast', { vol: 0.7, maxDur: 2.2 });
       skillCastWindup(heroId, vfx);
       return;
     }
@@ -638,7 +689,21 @@ window.SFX = (() => {
   }
 
   // ================= 3. BÙNG NỔ TUYỆT KỸ ĐỜI THỰC 100% =================
+  // Lớp tiếng tuyệt kỹ theo hệ (ElevenLabs): lửa, băng, thánh quang... + hồi máu / khiên
+  function elementLayer(heroId) {
+    const db = window.GAME_DATA;
+    const hero = db && (db.HEROES.find((h) => h.id === heroId) || (db.WORLD_BOSSES || []).find((b) => b.id === heroId));
+    const type = (hero && hero.skill && hero.skill.type) || '';
+    if (type.includes('heal')) play('skill_heal', { vol: 0.8 });
+    if (type.includes('shield')) play('skill_shield', { vol: 0.75, delay: type.includes('heal') ? 0.25 : 0 });
+    if (type.includes('heal') || type === 'self_shield' || type === 'taunt_shield') return;
+    const t = window.VFX && window.VFX.HERO_THEME && window.VFX.HERO_THEME[heroId];
+    const elem = (t && t.elem) || 'dark';
+    play('elem_' + elem, { vol: 0.78 });
+  }
+
   function skillImpact(heroId, vfx) {
+    elementLayer(heroId);
     switch (vfx) {
       // --- 1. GIÓ LỐC THẬT + LIÊN HOÀN CHÉM KIẾM THÉP THẬT ---
       case 'tornado_slash':
@@ -879,37 +944,30 @@ window.SFX = (() => {
   }
 
   return {
-    toggle() { muted = !muted; return !muted; },
+    toggle() {
+      muted = !muted;
+      try { localStorage.setItem('zelda_arena_muted_v1', muted ? '1' : '0'); } catch (e) {}
+      if (window.BGM) window.BGM.setMuted(muted);
+      return !muted;
+    },
     isOn() { return !muted; },
 
-    click() { uiTap(640, 860, 0.038, 0.07); },
-    tab() { uiTap(480, 700, 0.045, 0.07); },
+    click() { unifiedClick(); },
+    tab() { unifiedClick(); },
 
-    equipWear() {
-      play('sword_clash', { vol: 0.72, rate: 1.12 });
-    },
-    equipRemove() {
-      play('staff_swing', { vol: 0.65, rate: 1.25 });
-    },
+    equipWear() { unifiedClick(); },
+    equipRemove() { unifiedClick(); },
 
-    coinGain() {
-      play('ice_crystal', { vol: 0.58, rate: 1.25, maxDur: 0.55 });
-    },
+    coinGain() { unifiedClick(); },
 
-    roll() {
-      play('sword_slash', { vol: 0.70, rate: 1.08 });
-    },
+    roll() { unifiedClick(); },
 
     heroSignature,
     heroAttack,
     basicImpact,
     skillImpact,
 
-    forgeHammer(success = true) {
-      play('sword_clash', { vol: 0.82, rate: 0.96, delay: 0 });
-      play('sword_clash', { vol: 0.85, rate: 1.14, delay: 0.12 });
-      if (success) play('gong_bell', { vol: 0.75, rate: 1.22, delay: 0.22, maxDur: 0.85 });
-    },
+    forgeHammer() { unifiedClick(); },
 
     summonerSpell(spellId) {
       if (spellId === 'ignite') {
@@ -943,39 +1001,64 @@ window.SFX = (() => {
       play('harp_strum', { vol: 0.78, maxDur: 1.1 });
     },
 
-    enhanceForge(heroId = null, skillUp = false) {
-      play('sword_clash', { vol: 0.75, rate: 0.95, delay: 0 });
-      play('sword_clash', { vol: 0.78, rate: 1.08, delay: 0.14 });
-      play('gong_bell',   { vol: 0.75, rate: 1.12, delay: 0.28 });
-      if (skillUp) play('harp_strum', { vol: 0.78, delay: 0.34, maxDur: 1.2 });
-      if (heroId) setTimeout(() => heroSignature(heroId), 480);
-    },
+    enhanceForge() { unifiedClick(); },
 
-    levelUp(heroId = null) {
-      this.enhanceForge(heroId, false);
+    levelUp() {
+      play('ui_levelup', { vol: 0.78 });
     },
+    summon() { unifiedClick(); },
 
-    evolveAscend(heroId = null) {
-      play('wind_gale',     { vol: 0.78, rate: 1.08 });
-      play('gong_bell',     { vol: 0.88, rate: 1.0, delay: 0.22 });
-      play('magic_shimmer', { vol: 0.85, delay: 0.25 });
-      if (heroId) setTimeout(() => heroSignature(heroId), 680);
-    },
+    evolveAscend() { unifiedClick(); },
 
-    evolve(heroId = null) {
-      this.evolveAscend(heroId, 4);
-    },
+    evolve() { unifiedClick(); },
 
-    win(mvpHeroId = null) {
-      play('gong_bell',     { vol: 0.82, rate: 1.05, delay: 0 });
-      play('harp_strum',    { vol: 0.88, rate: 1.0,  delay: 0.12 });
-      play('magic_shimmer', { vol: 0.82, rate: 1.05, delay: 0.35 });
-      if (mvpHeroId) setTimeout(() => heroSignature(mvpHeroId), 880);
+    win() {
+      play('ui_victory', { vol: 0.88 });
     },
 
     lose() {
-      play('gong_bell', { vol: 0.82, rate: 0.72 });
-      play('wind_howl', { vol: 0.68, rate: 0.85, delay: 0.08, maxDur: 1.4 });
+      play('ui_defeat', { vol: 0.88 });
     }
+  };
+})();
+
+// NHẠC NỀN (Gemini sáng tác): sảnh chính & trận đấu, lặp vô hạn, chuyển bài mượt, tắt cùng nút loa
+window.BGM = (() => {
+  const TRACKS = { menu: 'music/bgm_menu.mp3?v=1', battle: 'music/bgm_battle.mp3?v=1' };
+  const VOL = 0.32;
+  const els = {};
+  let want = null, cur = null, muted = false, unlocked = false;
+  try { muted = localStorage.getItem('zelda_arena_muted_v1') === '1'; } catch (e) {}
+  const el = (k) => {
+    if (!els[k]) { const a = new Audio(TRACKS[k]); a.loop = true; a.preload = 'auto'; a.volume = 0; els[k] = a; }
+    return els[k];
+  };
+  const fade = (a, to, ms, done) => {
+    clearInterval(a._f);
+    const from = a.volume, t0 = performance.now();
+    a._f = setInterval(() => {
+      const p = Math.min(1, (performance.now() - t0) / ms);
+      a.volume = Math.max(0, Math.min(1, from + (to - from) * p));
+      if (p >= 1) { clearInterval(a._f); if (done) done(); }
+    }, 40);
+  };
+  function apply() {
+    if (!unlocked || muted || document.hidden || !want) {
+      Object.values(els).forEach((a) => fade(a, 0, 400, () => a.pause()));
+      cur = null; return;
+    }
+    if (cur === want) return;
+    if (cur && els[cur]) { const old = els[cur]; fade(old, 0, 700, () => old.pause()); }
+    const a = el(want);
+    cur = want;
+    a.play().then(() => fade(a, VOL, 900)).catch(() => { cur = null; });
+  }
+  const unlock = () => { if (unlocked) return; unlocked = true; apply(); };
+  window.addEventListener('pointerdown', unlock, { once: false, passive: true });
+  window.addEventListener('keydown', unlock);
+  document.addEventListener('visibilitychange', apply);
+  return {
+    play(k) { if (!TRACKS[k]) return; want = k; apply(); },
+    setMuted(m) { muted = m; apply(); }
   };
 })();
