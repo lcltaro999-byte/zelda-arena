@@ -638,11 +638,7 @@ window.GAME_DATA = {
   ],
 
   GIFTCODES: {
-    'ZELDA60':    { gems: 4000, gold: 1000000, hammers: 25, skinId: 'skin_phong_ba_cyber', heroes: [{ id: 'song_kiem', rar: 5 }, { id: 'rong_than', rar: 5 }, { id: 'hoang_de_cat', rar: 4 }, { id: 'nghe_si_tu_than', rar: 4 }], equipId: 'eq_giap_thien_than', msg: 'Đại Cập Nhật 60 Tướng: Nhận Kiếm Ma 7★, Long Vương 7★, Skin Phong Ba Siêu Phẩm, 25 Búa Rèn & 4.000 Ngọc!' },
-    'ZELDA48':    { gems: 3000, gold: 600000,  hammers: 12, heroes: [{ id: 'lu_bo', rar: 5 }, { id: 'dieu_thuyen', rar: 5 }, { id: 'than_sam', rar: 4 }, { id: 'quyen_vuong', rar: 4 }], equipId: 'eq_mu_phu_thuy', msg: 'Nhận 4 Siêu Tướng (Chiến Thần Vô Song 7★, Tuyệt Sắc Băng Vũ 7★, Lôi Thần, Thần Quyền) + 3.000 Ngọc!' },
-    'ANHUNG32':   { gems: 2500, gold: 500000,  hammers: 10, heroes: [{ id: 'ngo_khong', rar: 4 }, { id: 'quy_kiem', rar: 5 }, { id: 'trieu_van', rar: 4 }, { id: 'tho_san_dem', rar: 4 }], equipId: 'eq_huyet_kiem', msg: 'Nhận 4 Siêu Tướng (Tề Thiên, Quỷ Kiếm 7★, Triệu Vân, Thợ Săn Đêm) + Huyết Kiếm & 2.500 Ngọc!' },
-    'ZELDAPHONE': { gems: 1500, gold: 250000,  hammers: 8,  heroId: 'phong_ba', rarity: 4, equipId: 'eq_vo_cuc', msg: 'Nhận 1.500 Ngọc Đỏ, Kiếm Khách Phong Ba 6★ & Vô Cực Đại Kiếm!' },
-    'TANTHU999':  { gems: 999,  gold: 150000,  hammers: 5,  heroId: 'thoi_gian', rarity: 4, equipId: 'eq_truong_ts', mats: [5, 5, 3, 2, 1], msg: 'Nhận Cậu Bé Thời Gian 6★, Trượng Trường Sinh & Bộ Đá Tiến Hóa!' },
-    'QUATDE888':  { gems: 888,  gold: 200000,  hammers: 5,  heroId: 'phao_thu', rarity: 3, equipId: 'eq_song_kiem', msg: 'Nhận Pháo Thủ Tên Lửa 5★, 200.000 Vàng & Song Kiếm Tai Ương!' }
+    // Mùa 2: thu hồi các mã cũ quá mạnh (tặng tướng 7★ & hàng triệu vàng làm vỡ tiến trình). Chỉ giữ 1 mã tân thủ vừa phải.
+    'TANTHU999':  { gems: 300, gold: 50000, hammers: 5, mats: [3, 2, 1, 0, 0], msg: 'Quà tân thủ: 300 Ngọc Đỏ, 50.000 Vàng, 5 Búa Rèn & Đá Tiến Hóa!' }
   }
 };

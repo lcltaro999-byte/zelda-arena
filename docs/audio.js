@@ -20,7 +20,9 @@ window.SFX = (() => {
     'atk_blade_sonic', 'atk_cleave_titan', 'atk_arrow_plasma', 'atk_gun_cannon', 'atk_arcane_pulse', 'atk_venom_fang',
     'hit_blade_rend', 'hit_armor_crunch', 'hit_frost_thunder', 'hit_crit_cataclysm',
     'ult_timestop_drop', 'ult_dragon_storm', 'ult_lion_heavensword', 'ult_ice_phoenix',
-    'ult_demon_supernova', 'ult_blood_abyss', 'ult_inferno_titan', 'ult_celestial_sanctuary'
+    'ult_demon_supernova', 'ult_blood_abyss', 'ult_inferno_titan', 'ult_celestial_sanctuary',
+    // Giao diện: Kenney.nl (CC0, dùng thương mại, không cần ghi tên)
+    'k_click', 'k_tab', 'k_equip', 'k_unequip', 'k_coins', 'k_coins_big', 'k_confirm', 'k_error'
   ];
 
   let ctx = null;
@@ -38,7 +40,7 @@ window.SFX = (() => {
     if (typeof fetch !== 'function') return;
     SAMPLE_LIST.forEach((name) => {
       if (rawBytes[name] || decodedBuffers[name]) return;
-      fetch(`sfx/${name}.mp3?v=32`)
+      fetch(`sfx/${name}.mp3?v=33`)
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((ab) => {
           if (!ab) return;
@@ -130,7 +132,7 @@ window.SFX = (() => {
     const ab = rawBytes[name];
     if (!ab) {
       if (typeof fetch !== 'function') return Promise.resolve(null);
-      decodingPromises[name] = fetch(`sfx/${name}.mp3?v=32`)
+      decodingPromises[name] = fetch(`sfx/${name}.mp3?v=33`)
         .then((r) => (r.ok ? r.arrayBuffer() : null))
         .then((buf) => {
           if (!buf) return null;
@@ -223,12 +225,14 @@ window.SFX = (() => {
 
   // Một âm thanh Click giao diện duy nhất, ấm gọn chuẩn RPG (có khóa chống lặp 55ms để 1 cú chạm chỉ phát đúng 1 tiếng!)
   let lastClickMs = 0;
-  function unifiedClick() {
+  function unifiedClick(kind = 'k_click') {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (now - lastClickMs < 55) return;
     lastClickMs = now;
     const c = ensure();
     if (!c) return;
+    // Ưu tiên tiếng thu âm thật (Kenney); khi chưa tải xong mới dùng tiếng tổng hợp
+    if (decodedBuffers[kind]) { play(kind, { vol: kind === 'k_tab' ? 0.55 : 0.8, rate: 0.96 + Math.random() * 0.08, wet: 0 }); return; }
     const t0 = c.currentTime;
 
     // Thân âm trầm ấm kiểu nút gỗ-vàng cổ điển
@@ -289,7 +293,7 @@ window.SFX = (() => {
       ]);
       if (SPECIAL_SFX_IDS.has(t.id) || (t.hasAttribute && t.hasAttribute('data-upgrade-worn-eq'))) return;
       if (t.classList && t.classList.contains('spell-battle-btn') && !t.classList.contains('on-cd')) return;
-      unifiedClick();
+      unifiedClick(t.matches('.nav-tab,.sub-tab,[data-dtab],[data-btab],[data-wb-tab],[data-forge-tab]') ? 'k_tab' : 'k_click');
     }, true);
   }
 
@@ -1059,14 +1063,17 @@ window.SFX = (() => {
     isOn() { return !muted; },
 
     click() { unifiedClick(); },
-    tab() { unifiedClick(); },
+    tab() { unifiedClick('k_tab'); },
 
-    equipWear() { unifiedClick(); },
-    equipRemove() { unifiedClick(); },
+    equipWear() { play('k_equip', { vol: 0.85 }); play('sword_draw', { vol: 0.25, rate: 1.3, maxDur: 0.35 }); },
+    equipRemove() { play('k_unequip', { vol: 0.8 }); },
 
-    coinGain() { unifiedClick(); },
+    coinGain() { play('k_coins', { vol: 0.85, rate: 0.95 + Math.random() * 0.1 }); },
+    coinBig() { play('k_coins_big', { vol: 0.9 }); },
+    confirm() { play('k_confirm', { vol: 0.7 }); },
+    error() { play('k_error', { vol: 0.6 }); },
 
-    roll() { unifiedClick(); },
+    roll() { play('card_riffle', { vol: 0.75, maxDur: 0.8 }); },
 
     heroSignature,
     heroAttack,

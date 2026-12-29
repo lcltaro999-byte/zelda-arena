@@ -269,5 +269,5 @@ window.ART = (() => {
       </div>`;
   }
 
-  return { starSVG, starRowHTML, ico, roleBadgeSVG, heroPortraitSVG: heroPortraitHTML, heroPortraitHTML, equipSVG, matSVG, renderCardHTML };
+  return { starSVG, starRowHTML, ico, roleBadgeSVG, heroPortraitSVG: heroPortraitHTML, heroPortraitHTML, equipSVG, matSVG, renderCardHTML, heroElem };
 })();

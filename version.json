@@ -1,28 +1,28 @@
 {
   "apk": {
-    "code": 6,
-    "name": "1.5",
+    "code": 7,
+    "name": "1.6",
     "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/Zelda-Arena.apk",
-    "size": "20,2 MB",
+    "size": "49,3 MB",
     "force": false,
     "notes": [
-      "Màn hình Đội Hình & Bàn Cờ 6 Ô mới hợp nhất Đổi Tướng trực quan + Chi tiết tướng hiển thị 100% nguyên vẹn không cắt ảnh",
-      "Thêm 8 Mảnh Trang Bị Nhỏ sơ cấp & Xưởng Ghép Cây Đồ MOBA từ mảnh nhỏ lên 16 Thần Khí 3★–7★",
-      "Bàn Cường Hóa đặt nút Cường Hóa ngay trên đầu không cần vuốt + Hiệu ứng âm thanh & tia lửa Đập Búa Rèn, Ghép Đồ, Cường Hóa"
+      "Mùa 2: reset toàn bộ người chơi về đầu game, cân bằng lại vàng & ngọc",
+      "Tướng 3D trong trận, sàn đấu 3D theo từng ải, vòng hào quang dưới chân theo cấp bậc",
+      "Hồ sơ mới: đổi tên, ảnh đại diện & 8 khung mở khóa theo sự kiện; Điểm danh, biểu tượng & âm thanh giao diện mới"
     ],
-    "date": "2026-12-14"
+    "date": "2026-12-29"
   },
   "web": {
-    "version": "1.5.0",
-    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.5.0.zip",
-    "minApk": 6,
-    "checksum": "a9293a2fa53f04f4a13957a2750be9ff7660125832dbf228102d4a12d4442667",
+    "version": "1.6.0",
+    "url": "https://raw.githubusercontent.com/lcltaro999-byte/zelda-arena/main/web/1.6.0.zip",
+    "minApk": 7,
+    "checksum": "13b61ec5d78f1b2aa945ff02f16907b43a7ffceab4d4852c8cc7db5bb7d53b78",
     "notes": [
-      "Màn hình Đội Hình & Bàn Cờ 6 Ô mới hợp nhất Đổi Tướng trực quan + Chi tiết tướng hiển thị 100% nguyên vẹn không cắt ảnh",
-      "Thêm 8 Mảnh Trang Bị Nhỏ sơ cấp & Xưởng Ghép Cây Đồ MOBA từ mảnh nhỏ lên 16 Thần Khí 3★–7★",
-      "Bàn Cường Hóa đặt nút Cường Hóa ngay trên đầu không cần vuốt + Hiệu ứng âm thanh & tia lửa Đập Búa Rèn, Ghép Đồ, Cường Hóa"
+      "Mùa 2: reset toàn bộ người chơi về đầu game, cân bằng lại vàng & ngọc",
+      "Tướng 3D trong trận, sàn đấu 3D theo từng ải, vòng hào quang dưới chân theo cấp bậc",
+      "Hồ sơ mới: đổi tên, ảnh đại diện & 8 khung mở khóa theo sự kiện; Điểm danh, biểu tượng & âm thanh giao diện mới"
     ],
-    "date": "2026-12-14"
+    "date": "2026-12-29"
   },
   "gifts": []
 }

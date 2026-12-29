@@ -1,6 +1,9 @@
 // Zelda Arena – Core Game Engine
 (() => {
   const SAVE_KEY = 'zelda_arena_save_v4';
+  // Mùa chơi: tăng số này để đưa TẤT CẢ người chơi về đầu game (bản lưu cũ trên máy & trên mây bị bỏ qua, chỉ giữ tên)
+  const SEASON = 2;
+  const isOldSeason = o => !o || typeof o !== 'object' || (o.season || 1) < SEASON;
   const D = window.GAME_DATA;
   const ART = window.ART;
   const SFX = window.SFX;
@@ -89,6 +92,7 @@
     const f5 = makeCard('linh_phep', 1, 1);
 
     return {
+      season: SEASON,
       name: 'ZeldaMaster',
       lv: 16,
       exp: 45,
@@ -174,6 +178,7 @@
       if (!Array.isArray(c.equips) || c.equips.length < 6) c.equips = [null, null, null, null, null, null];
       if (!Array.isArray(c.equipLvs) || c.equipLvs.length < 6) c.equipLvs = [0, 0, 0, 0, 0, 0];
     });
+    ensureFeatureState();
     syncGlobalSkins();
     syncFormationWithSquad();
   }
@@ -181,8 +186,13 @@
   function loadSave() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) {
-        state = Object.assign(makeDefaultSave(), JSON.parse(raw));
+      const old = raw ? JSON.parse(raw) : null;
+      if (old && !isOldSeason(old)) {
+        state = Object.assign(makeDefaultSave(), old);
+      } else if (old) {
+        state = makeDefaultSave();
+        if (old.name) state.name = old.name;
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
       } else {
         state = makeDefaultSave();
       }
@@ -194,6 +204,11 @@
 
   function applyCloudState(cloudObj) {
     if (!cloudObj || typeof cloudObj !== 'object') return;
+    if (isOldSeason(cloudObj)) { // bản mây mùa cũ: giữ tiến trình mùa mới đang chơi, lần đồng bộ sau sẽ ghi đè lên mây
+      if (cloudObj.name && state.name === 'ZeldaMaster') { state.name = cloudObj.name; saveGame(); }
+      renderHUD(); renderScreen();
+      return;
+    }
     state = Object.assign(makeDefaultSave(), JSON.parse(JSON.stringify(cloudObj)));
     normalizeStateInPlace();
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
@@ -506,7 +521,9 @@
   function renderHUD() {
     const expMax = state.lv * 60;
     document.getElementById('hud-lv').textContent = state.lv;
-    document.getElementById('hud-name').textContent = state.name;
+    refreshFrames();
+    const hav = document.getElementById('hud-avatar'); if (hav) hav.innerHTML = avatarHTML(34);
+    document.getElementById('hud-name').innerHTML = (state.title ? `<span class="hud-title">${escHtml(state.title)}</span>` : '') + escHtml(state.name);
     document.getElementById('bar-exp').style.width = Math.min(100, (state.exp / expMax) * 100) + '%';
     document.getElementById('txt-exp').textContent = `${state.exp}/${expMax}`;
 
@@ -544,6 +561,7 @@
   function toast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
+    if (window.SFX && /^\s*(⚠️|❌)/.test(String(msg)) && SFX.error) SFX.error();
     el.classList.add('show');
     clearTimeout(toast._t);
     toast._t = setTimeout(() => el.classList.remove('show'), 2500);
@@ -571,7 +589,7 @@
       scr = 'plaza';
     }
     currentScreen = scr;
-    const activeNav = (scr === 'boss' || scr === 'tower' || scr === 'cup') ? 'conquest' : scr;
+    const activeNav = (scr === 'boss' || scr === 'tower' || scr === 'cup' || scr === 'dungeon') ? 'conquest' : scr;
     document.querySelectorAll('.nav-tab').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.nav === activeNav);
     });
@@ -582,6 +600,8 @@
     renderHUD();
     const root = document.getElementById('main-view');
     if (window.BGM) window.BGM.play(ui.battle ? 'battle' : 'menu');
+    const shell = document.getElementById('phone-shell');
+    if (shell) shell.classList.toggle('in-battle', !!ui.battle);
     if (ui.battle) { renderBattleView(root); return; }
 
     switch (currentScreen) {
@@ -598,6 +618,7 @@
       case 'boss':     renderWorldBoss(root); break;
       case 'tower':   renderTower(root); break;
       case 'cup':     renderCup(root); break;
+      case 'dungeon': renderDungeon(root); break;
       case 'forge':   renderForge(root); break;
       case 'skins':   renderSkins(root); break;
       case 'hunt':     renderHunt(root); break;
@@ -681,7 +702,7 @@
           const idx = state.spells.indexOf(sp.id);
           const picked = idx !== -1;
           return `<div class="list-card-row" style="${picked ? 'border-color:#d4b06a;background:#1e180c' : ''}">
-            <div style="width:36px;height:36px;border-radius:8px;background:#0b0f17;border:1.5px solid ${sp.color};display:grid;place-items:center;font-size:18px;flex-shrink:0">${sp.icon}</div>
+            <div style="width:36px;height:36px;border-radius:8px;background:#0b0f17;border:1.5px solid ${sp.color};display:grid;place-items:center;font-size:18px;flex-shrink:0">${bIcon(sp.id, sp.color)}</div>
             <div style="flex:1">
               <div style="font-weight:800;font-size:12px;color:${sp.color}">${sp.name} <span style="color:#94a3b8;font-size:10px">(Hồi: ${sp.cd} lượt)</span></div>
               <div style="font-size:10px;color:#cbd5e1">${sp.desc}</div>
@@ -760,7 +781,7 @@
         <!-- RƯƠNG TREO MÁY AFK TỰ TÍCH LŨY VÀNG & EXP THEO TẦNG THÁP -->
         <div class="afk-chest-bar">
           <div class="afk-left" id="go-afk-tower">
-            <img src="ui/hub_explore.webp" class="afk-ico" alt="">
+            <img src="ui/hub_explore.webp?v=40" class="afk-ico" alt="">
             <div style="min-width:0">
               <div class="afk-title">RƯƠNG TREO MÁY AFK • TẦNG ${state.towerFloor}/100</div>
               <div class="afk-sub">Đang có: <b style="color:#fde047">+${fmtNum(afk.gold)} Vàng</b> • <b style="color:#38bdf8">+${afk.exp} EXP</b> (${fmtNum(afk.goldPerHour)}/h)</div>
@@ -772,51 +793,51 @@
         <!-- 8 Ô HUB TÍNH NĂNG DARK-FANTASY VẼ TAY ĐỒNG BỘ GAME -->
         <div class="hub-plaque-grid">
           <button class="hub-plaque-btn" data-go="altar">
-            <img src="ui/hub_altar.webp" class="hub-plaque-ico" alt="">
+            <img src="ui/hub_altar.webp?v=40" class="hub-plaque-ico" alt="">
             <span class="hub-plaque-lbl">TẾ ĐÀN</span>
             <span class="hub-plaque-hint">Ghép chữ X 7★</span>
           </button>
           <button class="hub-plaque-btn" data-go="enhance">
-            <img src="ui/hub_enhance.webp" class="hub-plaque-ico" alt="">
+            <img src="ui/hub_enhance.webp?v=40" class="hub-plaque-ico" alt="">
             <span class="hub-plaque-lbl">CƯỜNG HÓA</span>
             <span class="hub-plaque-hint">Lên Lv.140</span>
           </button>
           <button class="hub-plaque-btn" data-go="evolve">
-            <img src="ui/hub_evolve.webp" class="hub-plaque-ico" alt="">
+            <img src="ui/hub_evolve.webp?v=40" class="hub-plaque-ico" alt="">
             <span class="hub-plaque-lbl">TIẾN HÓA</span>
             <span class="hub-plaque-hint">Đột phá Sao</span>
           </button>
           <button class="hub-plaque-btn" data-go="forge">
-            <img src="ui/hub_forge.webp" class="hub-plaque-ico" alt="">
+            <img src="ui/hub_forge.webp?v=40" class="hub-plaque-ico" alt="">
             <span class="hub-plaque-lbl">GHÉP &amp; RÈN ĐỒ</span>
             <span class="hub-plaque-hint">Ghép mảnh • 🔨${state.hammers}</span>
           </button>
           <button class="hub-plaque-btn" data-go="skins">
-            <img src="ui/hub_skin.webp" class="hub-plaque-ico" alt="">
+            <img src="ui/hub_skin.webp?v=40" class="hub-plaque-ico" alt="">
             <span class="hub-plaque-lbl">TRANG PHỤC</span>
             <span class="hub-plaque-hint">${state.ownedSkins.length}/${(D.SKINS || []).length} Skin</span>
           </button>
           <button class="hub-plaque-btn" data-go="bag">
-            <img src="ui/hub_bag.webp" class="hub-plaque-ico" alt="">
+            <img src="ui/hub_bag.webp?v=40" class="hub-plaque-ico" alt="">
             <span class="hub-plaque-lbl">TÚI & KHO</span>
             <span class="hub-plaque-hint">${D.HEROES.length} Tướng</span>
           </button>
           <button class="hub-plaque-btn" data-go="explore">
-            <img src="ui/hub_explore.webp" class="hub-plaque-ico" alt="">
+            <img src="ui/hub_explore.webp?v=40" class="hub-plaque-ico" alt="">
             <span class="hub-plaque-lbl">THÁM HIỂM</span>
             <span class="hub-plaque-hint">Săn Rương</span>
           </button>
           <button class="hub-plaque-btn" data-go="rewards">
             ${hasQuestReward() ? '<span class="badge-new">New</span>' : ''}
-            <img src="ui/hub_gift.webp" class="hub-plaque-ico" alt="">
+            <img src="ui/hub_gift.webp?v=40" class="hub-plaque-ico" alt="">
             <span class="hub-plaque-lbl">NHIỆM VỤ</span>
-            <span class="hub-plaque-hint">Thưởng ngày</span>
+            <span class="hub-plaque-hint">Điểm danh • Thành tựu</span>
           </button>
         </div>
 
         <!-- MỤC ĐI ĐÁNH CHINH PHỤC TÍCH HỢP GỌN PHÍA DƯỚI (& ĐỒNG BỘ TAB CHINH PHỤC DƯỚI ĐÁY) -->
         <div class="home-conquest-bar" data-go="conquest">
-          <img src="ui/hub_boss.webp" class="afk-ico" alt="">
+          <img src="ui/hub_boss.webp?v=40" class="afk-ico" alt="">
           <div style="flex:1;min-width:0">
             <div style="font-size:11.5px;font-weight:900;color:var(--gold-bright)">⚔️ ĐẤU TRƯỜNG CHINH PHỤC</div>
             <div style="font-size:9.8px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
@@ -2009,12 +2030,12 @@
             <div class="evo-cards-showcase">
               <div class="evo-card-col">
                 ${ART.renderCardHTML(target, { sideStars: 'left', hideLv: true })}
-                <div style="text-align:center;font-size:10.5px;font-weight:800;color:${curRar.color};margin-top:9px">Khung ${curRar.name}<br><span style="color:#94a3b8;font-size:9.5px">Max LV ${curRar.maxLv}</span></div>
+                <div style="text-align:center;font-size:10.5px;font-weight:800;color:${curRar.color};margin-top:9px">Khung ${curRar.name}<br><span style="color:#94a3b8;font-size:9.5px">Max LV ${curRar.maxLv}</span><br><span class="evo-aura" style="--ac:${curRar.color}">🌀 ${AURA_NAMES[curRar.id]}</span></div>
               </div>
 
               <div class="evo-card-col next-tier">
                 ${ART.renderCardHTML(previewNextCard, { sideStars: 'right', hideLv: true })}
-                <div style="text-align:center;font-size:10.5px;font-weight:900;color:${nextRar.color};margin-top:9px">Khung ${nextRar.name}<br><span style="color:#fde047;font-size:9.5px">Max LV ${nextRar.maxLv}</span></div>
+                <div style="text-align:center;font-size:10.5px;font-weight:900;color:${nextRar.color};margin-top:9px">Khung ${nextRar.name}<br><span style="color:#fde047;font-size:9.5px">Max LV ${nextRar.maxLv}</span><br><span class="evo-aura up" style="--ac:${nextRar.color}">🌀 ${AURA_NAMES[nextRar.id]}</span><br><span style="color:#94a3b8;font-size:8.8px;font-weight:700">${AURA_DESC[nextRar.id]}</span></div>
               </div>
             </div>
 
@@ -2128,6 +2149,8 @@
       </div>
     `;
 
+    // Tế Đàn 3D: tướng đặt lên bệ hiện hình 3D trên trận pháp
+    if (window.HERO3D) window.HERO3D.altar(root.querySelector('.altar-x-stage'), ui.altarSlots.map(id => (id && getCard(id) ? getCard(id).heroId : null)));
     document.getElementById('altar-back').onclick = () => { SFX.click(); navigate('home'); };
     root.querySelectorAll('[data-altar-slot]').forEach(el => {
       el.onclick = () => {
@@ -2155,8 +2178,10 @@
       ui.altarSlots = avail.slice(0, 5).map(c => c.uid);
       renderScreen();
     };
-    document.getElementById('btn-do-altar').onclick = () => {
+    document.getElementById('btn-do-altar').onclick = async () => {
+      if (ui.altarBusy || ui.altarSlots.filter(Boolean).length < 5) return;
       if (state.gold < altarCost) { toast('⚠️ Không đủ Vàng để kích hoạt Tế Đàn!'); return; }
+      ui.altarBusy = true;
       state.gold -= altarCost;
       state.cards = state.cards.filter(c => !ui.altarSlots.includes(c.uid));
       ui.altarSlots = [null, null, null, null, null];
@@ -2168,6 +2193,10 @@
       state.cards.push(newCard);
       SFX.summon(pickHero.id);
       saveGame();
+      // Hoạt cảnh hợp thể 3D (nếu bật), xong mới hiện bảng nhận thưởng
+      const altBtn = document.getElementById('btn-do-altar'); if (altBtn) altBtn.disabled = true;
+      if (window.HERO3D && document.querySelector('.altar-x-stage.has-3d')) { try { await window.HERO3D.altarFuse(pickHero.id); } catch (e) {} }
+      ui.altarBusy = false;
 
       openModal(`
         <div style="text-align:center;padding:10px">
@@ -2374,6 +2403,7 @@
   }
 
   function hasQuestReward() {
+    if (canClaimLogin() || countAchClaimable() > 0) return true;
     return (state.quests.hunt >= 1 && !state.quests.claimed.q1) ||
            (state.quests.pvp >= 1 && !state.quests.claimed.q2) ||
            (state.quests.enhance >= 1 && !state.quests.claimed.q3);
@@ -2425,11 +2455,39 @@
       { id: 'q3', title: 'Cường hóa thẻ bài 1 lần', prog: state.quests.enhance, max: 1, gems: 150, gold: 25000 }
     ];
 
+    const tab = ui.rewTab || 'login';
+    const achN = countAchClaimable();
+    const tabsHTML = `
+      <div class="rew-tabs">
+        <button class="rew-tab ${tab === 'login' ? 'on' : ''}" data-rew-tab="login">📅 Điểm danh${canClaimLogin() ? '<i class="rew-dot"></i>' : ''}</button>
+        <button class="rew-tab ${tab === 'quest' ? 'on' : ''}" data-rew-tab="quest">🎯 Nhiệm vụ</button>
+        <button class="rew-tab ${tab === 'ach' ? 'on' : ''}" data-rew-tab="ach">🏆 Thành tựu${achN ? `<i class="rew-dot">${achN}</i>` : ''}</button>
+      </div>`;
+    const bindTabs = () => {
+      root.querySelectorAll('[data-rew-tab]').forEach(b => { b.onclick = () => { SFX.click(); ui.rewTab = b.dataset.rewTab; renderScreen(); }; });
+      document.getElementById('rew-back').onclick = () => { navigate('home'); };
+    };
+    if (tab !== 'quest') {
+      root.innerHTML = `
+        <div class="sec-head">
+          <span class="sec-title">${tab === 'login' ? 'ĐIỂM DANH 7 NGÀY' : '🏆 THÀNH TỰU & DANH HIỆU'}</span>
+          <button class="back-btn" id="rew-back">Về Home</button>
+        </div>
+        ${tabsHTML}
+        ${tab === 'login' ? loginGridHTML() : achievementsHTML()}
+      `;
+      bindTabs();
+      if (tab === 'login') bindLoginClaim(root, () => renderScreen());
+      else bindAchievements(root);
+      return;
+    }
+
     root.innerHTML = `
       <div class="sec-head">
         <span class="sec-title">🎯 NHIỆM VỤ HẰNG NGÀY</span>
         <button class="back-btn" id="rew-back">Về Home</button>
       </div>
+      ${tabsHTML}
 
       <div class="list-card-row" style="border-color:var(--gold);background:#17130b;margin-bottom:10px">
         <div style="flex:1">
@@ -2455,7 +2513,7 @@
       }).join('')}
     `;
 
-    document.getElementById('rew-back').onclick = () => { navigate('home'); };
+    bindTabs();
     const openSetBtn = document.getElementById('rew-open-settings');
     if (openSetBtn) openSetBtn.onclick = () => openSettingsModal('login');
     root.querySelectorAll('[data-claim-q]').forEach(b => {
@@ -2470,6 +2528,494 @@
         toast(`🎉 Đã nhận 💎 ${q.gems} và 🪙 ${fmtNum(q.gold)}!`);
         renderScreen();
       };
+    });
+  }
+
+  // ================= ĐIỂM DANH 7 NGÀY • THÀNH TỰU & DANH HIỆU • HẦM NGỤC NGUYÊN TỐ =================
+  function localDay(offset = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  const ELEM_INFO = {
+    fire:      { name: 'Lửa',         icon: '🔥', color: '#f97316' },
+    ice:       { name: 'Băng',        icon: '❄️', color: '#38bdf8' },
+    wind:      { name: 'Gió',         icon: '🌪️', color: '#34d399' },
+    earth:     { name: 'Đất',         icon: '⛰️', color: '#a16207' },
+    lightning: { name: 'Sấm Sét',     icon: '⚡', color: '#facc15' },
+    poison:    { name: 'Độc',         icon: '☠️', color: '#84cc16' },
+    holy:      { name: 'Thánh Quang', icon: '✨', color: '#fde68a' },
+    dark:      { name: 'Bóng Tối',    icon: '🌑', color: '#a855f7' }
+  };
+  // getDay(): 0 = Chủ Nhật. Chủ Nhật mở cả Thánh Quang và Bóng Tối.
+  const DUNGEON_WEEK = [['holy', 'dark'], ['fire'], ['ice'], ['wind'], ['earth'], ['lightning'], ['poison']];
+  const DUNGEON_DAY_LBL = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const DUNGEON_TRIES = 3;
+  const DUNGEON_LEVELS = [
+    { name: 'Dễ',         lv: 10,  rar: 1, gold: 15000,  gems: 0 },
+    { name: 'Thường',     lv: 30,  rar: 2, gold: 35000,  gems: 20 },
+    { name: 'Khó',        lv: 55,  rar: 3, gold: 70000,  gems: 40 },
+    { name: 'Ác Mộng',    lv: 80,  rar: 3, gold: 130000, gems: 60 },
+    { name: 'Địa Ngục',   lv: 105, rar: 4, gold: 220000, gems: 90 },
+    { name: 'Thần Thoại', lv: 130, rar: 5, gold: 350000, gems: 120 }
+  ];
+
+  const LOGIN_REWARDS = [
+    { art: 'coin',   label: '30.000 Vàng',  gold: 30000 },
+    { art: 'ruby',   label: '100 Ngọc',     gems: 100 },
+    { art: 'hammer', label: '5 Búa Rèn',    hammers: 5 },
+    { art: 'mat',    label: 'Đá Tiến Hóa',  mats: [3, 2, 1, 0, 0] },
+    { art: 'ruby2',  label: '200 Ngọc',     gems: 200 },
+    { art: 'equip',  label: 'Trang bị Tím', equipRarity: 3 },
+    { art: 'hero',   label: 'Tướng 5★ + 300 Ngọc', gems: 300, hero: true }
+  ];
+
+  function ensureFeatureState() {
+    if (!state.login || typeof state.login !== 'object') state.login = { last: '', step: 0, total: 0 };
+    if (!state.stats || typeof state.stats !== 'object') state.stats = {};
+    const st = state.stats;
+    ['wins', 'pvpWins', 'dungeon'].forEach(k => { if (typeof st[k] !== 'number') st[k] = 0; });
+    if (typeof st.towerBest !== 'number') st.towerBest = Math.max(0, (state.towerFloor || 1) - 1);
+    if (!state.achClaimed || typeof state.achClaimed !== 'object') state.achClaimed = {};
+    if (typeof state.title !== 'string') state.title = '';
+    if (!state.dungeon || typeof state.dungeon !== 'object') state.dungeon = { day: '', tries: DUNGEON_TRIES, best: {} };
+    if (!state.dungeon.best) state.dungeon.best = {};
+    const today = localDay();
+    if (state.dungeon.day !== today) { state.dungeon.day = today; state.dungeon.tries = DUNGEON_TRIES; }
+  }
+
+  // ---------- 1) ĐIỂM DANH ----------
+  function canClaimLogin() { return state.login.last !== localDay(); }
+
+  function grantReward(r) {
+    const got = [];
+    if (r.gold) { state.gold += r.gold; got.push(`🪙 +${fmtNum(r.gold)}`); }
+    if (r.gems) { state.gems += r.gems; got.push(`💎 +${r.gems}`); }
+    if (r.hammers) { state.hammers = (state.hammers || 0) + r.hammers; got.push(`🔨 +${r.hammers}`); }
+    if (r.mats) {
+      r.mats.forEach((n, i) => { if (n) { state.mats[i] = (state.mats[i] || 0) + n; got.push(`${n}x ${D.EVO_MATS[i].name}`); } });
+    }
+    if (r.equipRarity) {
+      const pool = D.EQUIPS.filter(e => !e.isFragment && e.rarity === r.equipRarity);
+      const eq = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+      if (eq) { state.equipBag.push(eq.id); got.push(`🗡️ ${eq.name}`); }
+    }
+    if (r.hero) {
+      const pool = D.HEROES.filter(h => !h.fodder && !h.id.startsWith('boss_') && h.baseRarity <= 3);
+      const h = pool[Math.floor(Math.random() * pool.length)];
+      state.cards.push(makeCard(h.id, 20, 3));
+      got.push(`🌟 ${h.name} 5★`);
+    }
+    return got;
+  }
+
+  // Hình phần thưởng điểm danh: dùng chính biểu tượng/ảnh trong game (không dùng emoji)
+  function loginArtHTML(r) {
+    switch (r.art) {
+      case 'coin': return ART.ico('coin', 30);
+      case 'ruby': return ART.ico('ruby', 28);
+      case 'ruby2': return `<span class="login-stack">${ART.ico('ruby', 24)}${ART.ico('ruby', 24)}</span>`;
+      case 'hammer': return ART.ico('hammer', 28);
+      case 'mat': return `<span style="width:32px;height:32px;display:block">${ART.matSVG(3)}</span>`;
+      case 'equip': return '<img src="equips/eq_kiem_bf.webp" alt="">';
+      case 'hero': return '<img src="heroes_cut/thien_than.webp" alt="">';
+      default: return '';
+    }
+  }
+  function loginGridHTML() {
+    const step = state.login.step || 0;
+    const ready = canClaimLogin();
+    return `<div class="login-grid">
+      ${LOGIN_REWARDS.map((r, i) => {
+        const cls = i < step ? 'done' : (i === step && ready) ? 'ready' : i === step ? 'next' : '';
+        return `<div class="login-cell ${cls} ${i === 6 ? 'big' : ''}">
+          <div class="login-day">NGÀY ${i + 1}</div>
+          <div class="login-ico">${loginArtHTML(r)}</div>
+          <div class="login-lbl">${r.label}</div>
+          ${i < step ? '<div class="login-stamp">ĐÃ NHẬN</div>' : ''}
+          ${cls === 'ready' ? '<div class="login-tag">NHẬN</div>' : ''}
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="login-track">${LOGIN_REWARDS.map((_, i) => `<i class="${i < step ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="login-note">Đã điểm danh tổng cộng <b>${state.login.total || 0}</b> ngày · Lỡ 1 ngày không mất chuỗi</div>
+    <button class="primary-btn gold-btn" data-login-claim ${ready ? '' : 'disabled style="opacity:0.5"'}>
+      ${ready ? `ĐIỂM DANH NGÀY ${step + 1}` : 'Hôm nay đã điểm danh · quay lại ngày mai nhé!'}
+    </button>`;
+  }
+
+  function claimDailyLogin() {
+    if (!canClaimLogin()) return;
+    const step = state.login.step || 0;
+    const got = grantReward(LOGIN_REWARDS[step]);
+    state.login.last = localDay();
+    state.login.total = (state.login.total || 0) + 1;
+    state.login.step = step + 1 >= LOGIN_REWARDS.length ? 0 : step + 1;
+    SFX.coinGain();
+    saveGame();
+    renderHUD();
+    toast(`🎁 Điểm danh ngày ${step + 1}: ${got.join(' • ')}`);
+  }
+
+  function bindLoginClaim(scope, after) {
+    const btn = scope.querySelector('[data-login-claim]');
+    if (btn) btn.onclick = () => { claimDailyLogin(); after(); };
+  }
+
+  function openDailyLoginModal() {
+    openModal(`
+      <div style="text-align:center;padding:4px">
+        <div class="login-title"><span>ĐIỂM DANH 7 NGÀY</span></div>
+        <div id="login-modal-body">${loginGridHTML()}</div>
+        <button class="back-btn login-close" id="login-modal-close">Đóng</button>
+      </div>
+    `);
+    const body = document.getElementById('login-modal-body');
+    const rebind = () => {
+      body.innerHTML = loginGridHTML();
+      bindLoginClaim(body, () => { rebind(); renderScreen(); });
+    };
+    bindLoginClaim(body, () => { rebind(); renderScreen(); });
+    document.getElementById('login-modal-close').onclick = () => closeModal();
+  }
+
+  // ---------- HỒ SƠ: ẢNH ĐẠI DIỆN & KHUNG (mở khóa theo sự kiện / thành tích) ----------
+  const AVATAR_FRAMES = [
+    { id: 'dong',      name: 'Khung Đồng',        desc: 'Mặc định',                              check: () => true },
+    { id: 'bac',       name: 'Khung Bạc',         desc: 'Điểm danh đủ 7 ngày',                   check: () => (state.login.total || 0) >= 7, prog: () => [state.login.total || 0, 7] },
+    { id: 'mua2',      name: 'Khai Mở Mùa 2',     desc: 'Sự kiện: vào game trước 31/01/2027',    check: () => Date.now() < new Date('2027-02-01T00:00:00+07:00').getTime(), event: true },
+    { id: 'thap',      name: 'Thiên Tháp',        desc: 'Vượt Tháp tầng 30',                     check: () => (state.stats.towerBest || 0) >= 30, prog: () => [state.stats.towerBest || 0, 30] },
+    { id: 'dautruong', name: 'Đấu Trường',        desc: 'Đạt 1.000 Cúp danh vọng',               check: () => (state.trophies || 0) >= 1000, prog: () => [state.trophies || 0, 1000] },
+    { id: 'cup',       name: 'Chiến Thần',        desc: 'Vô địch Cúp 16 Đội 1 lần',              check: () => (state.cup && state.cup.titles || 0) >= 1, prog: () => [state.cup && state.cup.titles || 0, 1] },
+    { id: 'dietlong',  name: 'Diệt Long',         desc: 'Gây 1 triệu sát thương lên Boss Thế Giới', check: () => wbTotalDmg() >= 1000000, prog: () => [wbTotalDmg(), 1000000] },
+    { id: 'longhoa',   name: 'Long Hỏa',          desc: 'Sở hữu 1 thẻ Đỏ Rồng 7★',               check: () => maxCardRarity() >= 5, prog: () => [maxCardRarity() >= 5 ? 1 : 0, 1] }
+  ];
+  function wbTotalDmg() { const d = (state.worldBoss && state.worldBoss.dmg) || {}; return Object.values(d).reduce((a, b) => a + (b || 0), 0); }
+  // Mở khóa khung mới (gọi mỗi lần vẽ HUD). Khung sự kiện đã nhận thì giữ mãi.
+  function refreshFrames(silent) {
+    if (!Array.isArray(state.framesOwned)) state.framesOwned = ['dong'];
+    const fresh = AVATAR_FRAMES.filter(f => !state.framesOwned.includes(f.id) && f.check());
+    if (!fresh.length) return;
+    fresh.forEach(f => state.framesOwned.push(f.id));
+    saveGame(true);
+    if (!silent) setTimeout(() => toast(`🖼 Mở khóa khung ảnh mới: ${fresh.map(f => f.name).join(', ')}!`), 400);
+  }
+  function avatarSrc(id) { return id && getHero(id) ? `heroes_cut/${id}.webp?v=36` : 'ui/logo_crest.webp?v=37'; }
+  function avatarHTML(size, avatarId = state.avatar, frameId = state.frame || 'dong') {
+    return `<span class="pav f-${frameId}" style="--s:${size}px"><i class="pav-ring"></i><span class="pav-in"><img src="${avatarSrc(avatarId)}" alt="" class="${avatarId ? '' : 'logo'}"></span></span>`;
+  }
+  function openProfileModal(tab = ui.profTab || 'avatar') {
+    ui.profTab = tab;
+    refreshFrames(true);
+    const owned = ownedHeroIds();
+    const zc = window.ZeldaCloud;
+    const avatars = ['', ...owned];
+    openModal(`
+      <div class="prof-wrap">
+        <div class="login-title"><span>HỒ SƠ CHIẾN BINH</span></div>
+        <div class="prof-head">
+          ${avatarHTML(84)}
+          <div class="prof-info">
+            <div class="prof-name">${escHtml(state.name)}</div>
+            <div class="prof-sub">LV.${state.lv} · 🏆 ${fmtNum(state.trophies)}${state.title ? ` · ${escHtml(state.title)}` : ''}</div>
+            <div class="prof-sub">Khung: <b>${escHtml((AVATAR_FRAMES.find(f => f.id === (state.frame || 'dong')) || AVATAR_FRAMES[0]).name)}</b></div>
+          </div>
+        </div>
+        <div class="prof-name-row">
+          <input id="prof-name-inp" class="zc-input" maxlength="20" value="${escHtml(state.name)}" placeholder="Tên nhân vật (2–20 ký tự)">
+          <button class="mini-act-btn" id="prof-save-name">Đổi tên</button>
+        </div>
+        <div class="prof-tabs">
+          <button class="${tab === 'avatar' ? 'on' : ''}" data-prof-tab="avatar">Ảnh đại diện</button>
+          <button class="${tab === 'frame' ? 'on' : ''}" data-prof-tab="frame">Khung ảnh ${state.framesOwned.length}/${AVATAR_FRAMES.length}</button>
+        </div>
+        ${tab === 'avatar' ? `
+          <div class="prof-grid">
+            ${avatars.map(id => `<button class="prof-pick ${(state.avatar || '') === id ? 'sel' : ''}" data-pick-av="${id}">${avatarHTML(56, id, state.frame || 'dong')}</button>`).join('')}
+          </div>
+          <div class="prof-hint">Chọn tướng bạn đang sở hữu làm ảnh đại diện. Có thêm tướng mới thì có thêm ảnh.</div>
+        ` : `
+          <div class="prof-grid frames">
+            ${AVATAR_FRAMES.map(f => {
+              const has = state.framesOwned.includes(f.id);
+              const p = !has && f.prog ? f.prog() : null;
+              return `<button class="prof-pick ${(state.frame || 'dong') === f.id ? 'sel' : ''} ${has ? '' : 'locked'}" data-pick-fr="${f.id}">
+                ${avatarHTML(56, state.avatar, f.id)}
+                <b>${f.name}</b>
+                <small>${has ? ((state.frame || 'dong') === f.id ? 'Đang dùng' : 'Đã mở') : f.desc}${p ? `<br>${fmtNum(Math.min(p[0], p[1]))}/${fmtNum(p[1])}` : ''}</small>
+                ${f.event ? '<em>SỰ KIỆN</em>' : ''}
+                ${has ? '' : '<i class="prof-lock">🔒</i>'}
+              </button>`;
+            }).join('')}
+          </div>
+        `}
+        <button class="back-btn login-close" id="prof-close">Đóng</button>
+      </div>
+    `);
+    document.getElementById('prof-close').onclick = () => closeModal();
+    document.querySelectorAll('[data-prof-tab]').forEach(b => { b.onclick = () => { SFX.tab(); openProfileModal(b.dataset.profTab); }; });
+    document.querySelectorAll('[data-pick-av]').forEach(b => { b.onclick = () => { state.avatar = b.dataset.pickAv; saveGame(); renderHUD(); openProfileModal('avatar'); }; });
+    document.querySelectorAll('[data-pick-fr]').forEach(b => {
+      b.onclick = () => {
+        const f = AVATAR_FRAMES.find(x => x.id === b.dataset.pickFr);
+        if (!state.framesOwned.includes(f.id)) { toast(`🔒 ${f.name}: ${f.desc}`); return; }
+        state.frame = f.id; saveGame(); renderHUD(); openProfileModal('frame');
+      };
+    });
+    const saveName = async () => {
+      const btn = document.getElementById('prof-save-name');
+      const val = (document.getElementById('prof-name-inp').value || '').trim();
+      if (val.length < 2) { toast('⚠️ Tên nhân vật cần từ 2 đến 20 ký tự!'); return; }
+      if (val === state.name) { toast('Tên này đang dùng rồi!'); return; }
+      btn.disabled = true; btn.textContent = 'Đang lưu...';
+      if (zc) {
+        const r = await zc.setPlayerName(val);
+        if (!r.ok) { toast('⚠️ ' + r.error); btn.disabled = false; btn.textContent = 'Đổi tên'; return; }
+      } else { state.name = val.slice(0, 20); saveGame(); }
+      renderHUD();
+      toast(`✨ Đã đổi tên: ${state.name}!`);
+      openProfileModal(ui.profTab);
+    };
+    document.getElementById('prof-save-name').onclick = saveName;
+    document.getElementById('prof-name-inp').onkeydown = e => { if (e.key === 'Enter') saveName(); };
+  }
+
+  // ---------- 2) THÀNH TỰU & DANH HIỆU ----------
+  function ownedHeroIds() {
+    return [...new Set(state.cards.map(c => c.heroId))].filter(id => { const h = getHero(id); return h && !h.fodder; });
+  }
+  function ownedElemCount() {
+    return new Set(ownedHeroIds().map(id => ART.heroElem(getHero(id)))).size;
+  }
+  function maxCardRarity() { return state.cards.reduce((m, c) => Math.max(m, c.rarity || 0), 0); }
+  function bestDungeonLevel() { return Object.values(state.dungeon.best).reduce((m, v) => Math.max(m, v), 0); }
+
+  const ACHIEVEMENTS = [
+    { id: 'lv20',    name: 'Tân Binh Trưởng Thành', desc: 'Đạt cấp 20',                  get: () => state.lv, max: 20, gems: 100 },
+    { id: 'lv40',    name: 'Lão Làng',              desc: 'Đạt cấp 40',                  get: () => state.lv, max: 40, gems: 250, title: 'Lão Làng' },
+    { id: 'lv70',    name: 'Đại Tông Sư',           desc: 'Đạt cấp 70',                  get: () => state.lv, max: 70, gems: 500, title: 'Đại Tông Sư' },
+    { id: 'win10',   name: 'Khởi Đầu Thuận Lợi',    desc: 'Thắng 10 trận bất kỳ',        get: () => state.stats.wins, max: 10, gold: 30000 },
+    { id: 'win100',  name: 'Bách Chiến',            desc: 'Thắng 100 trận bất kỳ',       get: () => state.stats.wins, max: 100, gems: 200, title: 'Bách Chiến' },
+    { id: 'win500',  name: 'Bất Bại',               desc: 'Thắng 500 trận bất kỳ',       get: () => state.stats.wins, max: 500, gems: 600, title: 'Bất Bại' },
+    { id: 'pvp20',   name: 'Đấu Sĩ Đường Phố',      desc: 'Thắng 20 trận PvP',           get: () => state.stats.pvpWins, max: 20, gems: 150 },
+    { id: 'pvp200',  name: 'Vua Đấu Trường',        desc: 'Thắng 200 trận PvP',          get: () => state.stats.pvpWins, max: 200, gems: 500, title: 'Vua Đấu Trường' },
+    { id: 'tro1000', name: 'Danh Tiếng Vang Xa',    desc: 'Đạt 1.000 Cúp danh vọng',     get: () => state.trophies, max: 1000, gems: 200 },
+    { id: 'tro3000', name: 'Huyền Thoại',           desc: 'Đạt 3.000 Cúp danh vọng',     get: () => state.trophies, max: 3000, gems: 500, title: 'Huyền Thoại' },
+    { id: 'tw10',    name: 'Leo Tháp',              desc: 'Vượt Tháp tầng 10',           get: () => state.stats.towerBest, max: 10, hammers: 5 },
+    { id: 'tw50',    name: 'Giữa Tầng Mây',         desc: 'Vượt Tháp tầng 50',           get: () => state.stats.towerBest, max: 50, gems: 300, hammers: 10 },
+    { id: 'tw100',   name: 'Đỉnh Tháp',             desc: 'Vượt Tháp tầng 100',          get: () => state.stats.towerBest, max: 100, gems: 800, title: 'Chinh Phục Tháp' },
+    { id: 'cup1',    name: 'Cúp Đầu Tiên',          desc: 'Vô địch Cúp 16 Đội 1 lần',    get: () => state.cup.titles || 0, max: 1, gems: 200 },
+    { id: 'cup10',   name: 'Chiến Thần',            desc: 'Vô địch Cúp 16 Đội 10 lần',   get: () => state.cup.titles || 0, max: 10, gems: 600, title: 'Chiến Thần' },
+    { id: 'col15',   name: 'Bộ Sưu Tập Nhỏ',        desc: 'Sở hữu 15 tướng khác nhau',   get: () => ownedHeroIds().length, max: 15, gems: 150 },
+    { id: 'col40',   name: 'Nhà Sưu Tầm',           desc: 'Sở hữu 40 tướng khác nhau',   get: () => ownedHeroIds().length, max: 40, gems: 400, title: 'Nhà Sưu Tầm' },
+    { id: 'elem8',   name: 'Bậc Thầy Nguyên Tố',    desc: 'Có tướng thuộc đủ 8 hệ',      get: ownedElemCount, max: 8, gems: 300, title: 'Bậc Thầy Nguyên Tố' },
+    { id: 'rar4',    name: 'Ánh Cam Rực Rỡ',        desc: 'Sở hữu 1 thẻ Cam 6★',         get: () => maxCardRarity() >= 4 ? 1 : 0, max: 1, gems: 200 },
+    { id: 'rar5',    name: 'Chúa Tể Rồng',          desc: 'Sở hữu 1 thẻ Đỏ Rồng 7★',     get: () => maxCardRarity() >= 5 ? 1 : 0, max: 1, gems: 500, title: 'Chúa Tể Rồng' },
+    { id: 'skin3',   name: 'Tín Đồ Thời Trang',     desc: 'Sở hữu 3 trang phục',         get: () => state.ownedSkins.length, max: 3, gems: 200 },
+    { id: 'dg10',    name: 'Thám Hiểm Hầm Ngục',    desc: 'Vượt Hầm Ngục 10 lần',        get: () => state.stats.dungeon, max: 10, mats: [2, 2, 2, 1, 0] },
+    { id: 'dg100',   name: 'Thợ Săn Hầm Ngục',      desc: 'Vượt Hầm Ngục 100 lần',       get: () => state.stats.dungeon, max: 100, gems: 400, title: 'Thợ Săn Hầm Ngục' },
+    { id: 'dg6',     name: 'Thần Thoại Nguyên Tố',  desc: 'Vượt cấp Thần Thoại ở 1 hầm', get: bestDungeonLevel, max: 6, gems: 300 },
+    { id: 'login7',  name: 'Chăm Chỉ',              desc: 'Điểm danh đủ 7 ngày',         get: () => state.login.total || 0, max: 7, gems: 150 },
+    { id: 'login30', name: 'Trung Thành',           desc: 'Điểm danh đủ 30 ngày',        get: () => state.login.total || 0, max: 30, gems: 500, title: 'Trung Thành' }
+  ];
+
+  function achRewardText(a) {
+    const p = [];
+    if (a.gems) p.push(`💎 ${a.gems}`);
+    if (a.gold) p.push(`🪙 ${fmtNum(a.gold)}`);
+    if (a.hammers) p.push(`🔨 ${a.hammers}`);
+    if (a.mats) p.push('🔮 Đá Tiến Hóa');
+    if (a.title) p.push(`🏷️ Danh hiệu "${a.title}"`);
+    return p.join(' • ');
+  }
+  function achCanClaim(a) { return !state.achClaimed[a.id] && a.get() >= a.max; }
+  function countAchClaimable() { return ACHIEVEMENTS.filter(achCanClaim).length; }
+  function unlockedTitles() { return ACHIEVEMENTS.filter(a => a.title && state.achClaimed[a.id]).map(a => a.title); }
+
+  function achievementsHTML() {
+    const done = ACHIEVEMENTS.filter(a => state.achClaimed[a.id]).length;
+    const order = a => achCanClaim(a) ? 0 : state.achClaimed[a.id] ? 2 : 1;
+    const list = ACHIEVEMENTS.slice().sort((x, y) => order(x) - order(y));
+    const titles = unlockedTitles();
+    return `
+      <div class="list-card-row" style="flex-direction:column;align-items:stretch;gap:6px;border-color:#d4b06a">
+        <div style="font-size:11.5px;font-weight:900;color:var(--gold-bright)">🏷️ Danh hiệu hiện trên tên (${titles.length} đã mở)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px">
+          <button class="title-chip ${!state.title ? 'on' : ''}" data-set-title="">Không đeo</button>
+          ${titles.map(t => `<button class="title-chip ${state.title === t ? 'on' : ''}" data-set-title="${t}">${t}</button>`).join('')}
+        </div>
+      </div>
+      <div style="font-size:11px;color:#cbd5e1;margin:6px 0">Hoàn thành <b style="color:#fde047">${done}/${ACHIEVEMENTS.length}</b> thành tựu</div>
+      ${list.map(a => {
+        const v = Math.min(a.max, a.get());
+        const claimed = !!state.achClaimed[a.id];
+        const can = achCanClaim(a);
+        return `<div class="list-card-row ach-row ${claimed ? 'claimed' : ''}">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:800;font-size:12px">${claimed ? '✅ ' : ''}${a.name}</div>
+            <div style="font-size:10px;color:#94a3b8">${a.desc}</div>
+            <div class="ach-bar"><i style="width:${(v / a.max) * 100}%"></i><span>${fmtNum(v)}/${fmtNum(a.max)}</span></div>
+            <div style="font-size:10px;color:#fde047">${achRewardText(a)}</div>
+          </div>
+          <button class="mini-act-btn" data-claim-ach="${a.id}" ${can ? 'style="background:var(--gold);color:#000"' : 'disabled style="opacity:0.45"'}>
+            ${claimed ? 'Đã nhận' : can ? 'NHẬN' : 'Chưa đạt'}
+          </button>
+        </div>`;
+      }).join('')}
+    `;
+  }
+
+  function bindAchievements(root) {
+    root.querySelectorAll('[data-claim-ach]').forEach(b => {
+      b.onclick = () => {
+        const a = ACHIEVEMENTS.find(x => x.id === b.dataset.claimAch);
+        if (!a || !achCanClaim(a)) return;
+        state.achClaimed[a.id] = true;
+        const got = grantReward(a);
+        if (a.title && !state.title) state.title = a.title;
+        SFX.levelUp();
+        saveGame();
+        toast(`🏆 ${a.name}: ${got.join(' • ')}${a.title ? ` • Mở danh hiệu "${a.title}"` : ''}`);
+        renderScreen();
+      };
+    });
+    root.querySelectorAll('[data-set-title]').forEach(b => {
+      b.onclick = () => {
+        state.title = b.dataset.setTitle;
+        SFX.click();
+        saveGame();
+        renderScreen();
+      };
+    });
+  }
+
+  // ---------- 3) HẦM NGỤC NGUYÊN TỐ ----------
+  function dungeonOpenElems() { return DUNGEON_WEEK[new Date().getDay()]; }
+
+  function dungeonReward(L) {
+    const lvl = DUNGEON_LEVELS[L - 1];
+    const mats = [0, 0, 0, 0, 0];
+    mats[Math.min(4, L - 1)] += L >= 4 ? 3 : 2;
+    if (L >= 2) mats[Math.min(4, L - 2)] += 1;
+    return { gold: lvl.gold, gems: lvl.gems, mats, hammers: L >= 3 ? Math.floor(L / 2) : 0 };
+  }
+
+  function dungeonRewardText(L) {
+    const r = dungeonReward(L);
+    const p = [`🪙 ${fmtNum(r.gold)}`];
+    if (r.gems) p.push(`💎 ${r.gems}`);
+    if (r.hammers) p.push(`🔨 ${r.hammers}`);
+    r.mats.forEach((n, i) => { if (n) p.push(`${n}x ${D.EVO_MATS[i].name}`); });
+    return p.join(' • ');
+  }
+
+  function dungeonEnemies(elem, L) {
+    const lvl = DUNGEON_LEVELS[L - 1];
+    let pool = D.HEROES.filter(h => !h.fodder && !h.id.startsWith('boss_') && ART.heroElem(h) === elem);
+    if (!pool.length) pool = D.HEROES.filter(h => !h.fodder && !h.id.startsWith('boss_'));
+    const picks = [];
+    const count = L <= 2 ? 4 : 5;
+    for (let i = 0; i < count; i++) {
+      const h = pool[(L * 3 + i) % pool.length];
+      const c = makeCard(h.id, lvl.lv, lvl.rar);
+      c.isEnemy = true;
+      picks.push(c);
+    }
+    return picks;
+  }
+
+  function renderDungeon(root) {
+    ensureFeatureState();
+    const open = dungeonOpenElems();
+    if (!ui.dungeonElem || !open.includes(ui.dungeonElem)) ui.dungeonElem = open[0];
+    const elem = ui.dungeonElem;
+    const info = ELEM_INFO[elem];
+    const best = state.dungeon.best[elem] || 0;
+    const tries = state.dungeon.tries;
+    const todayIdx = new Date().getDay();
+    const weekOrder = [1, 2, 3, 4, 5, 6, 0];
+
+    root.innerHTML = `
+      <div class="sec-head">
+        <span class="sec-title">🏯 HẦM NGỤC NGUYÊN TỐ</span>
+        <button class="back-btn" id="dg-back">← Chinh Phục</button>
+      </div>
+
+      <div class="dg-week">
+        ${weekOrder.map(d => `<div class="dg-day ${d === todayIdx ? 'today' : ''}">
+          <b>${DUNGEON_DAY_LBL[d]}</b><span>${DUNGEON_WEEK[d].map(e => ELEM_INFO[e].icon).join('')}</span>
+        </div>`).join('')}
+      </div>
+
+      ${open.length > 1 ? `<div style="display:flex;gap:6px;margin-bottom:7px">
+        ${open.map(e => `<button class="mini-act-btn ${e === elem ? 'dg-tab-on' : ''}" data-dg-elem="${e}" style="flex:1">${ELEM_INFO[e].icon} Hầm ${ELEM_INFO[e].name}</button>`).join('')}
+      </div>` : ''}
+
+      <div class="dg-banner" style="--dg-c:${info.color};background-image:linear-gradient(90deg,rgba(8,8,10,0.92) 0%,rgba(8,8,10,0.45) 55%,rgba(8,8,10,0.1) 100%),url('ui/elem/${elem}.webp?v=39')">
+        <div style="font-size:18px;font-weight:900;color:#fff;text-shadow:0 2px 4px #000">${info.icon} HẦM ${info.name.toUpperCase()}</div>
+        <div style="font-size:10.5px;color:#e2e8f0;margin-top:3px;text-shadow:0 1px 2px #000">Kẻ địch toàn tướng hệ ${info.name} • Rơi Đá Tiến Hóa, Vàng, Búa Rèn</div>
+        <div style="font-size:11px;font-weight:900;color:${tries > 0 ? '#4ade80' : '#f87171'};margin-top:6px;text-shadow:0 1px 2px #000">Lượt hôm nay: ${tries}/${DUNGEON_TRIES} (thua không mất lượt)</div>
+      </div>
+
+      ${DUNGEON_LEVELS.map((lvl, i) => {
+        const L = i + 1;
+        const locked = L > best + 1;
+        const cleared = L <= best;
+        return `<div class="list-card-row dg-row ${locked ? 'locked' : ''}">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:900;font-size:12px">${cleared ? '✅' : locked ? '🔒' : '⚔️'} Cấp ${L}: ${lvl.name} <span style="color:#94a3b8;font-weight:700;font-size:10px">• Địch LV.${lvl.lv}</span></div>
+            <div style="font-size:10px;color:#fde047;margin-top:2px">${dungeonRewardText(L)}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            <button class="mini-act-btn" data-dg-fight="${L}" ${locked ? 'disabled style="opacity:0.4"' : ''}>Đánh</button>
+            ${cleared ? `<button class="mini-act-btn" data-dg-sweep="${L}" style="border-color:#38bdf8;color:#bae6fd">Quét nhanh</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    `;
+
+    document.getElementById('dg-back').onclick = () => { SFX.click(); navigate('conquest'); };
+    root.querySelectorAll('[data-dg-elem]').forEach(b => {
+      b.onclick = () => { SFX.click(); ui.dungeonElem = b.dataset.dgElem; renderScreen(); };
+    });
+    root.querySelectorAll('[data-dg-fight]').forEach(b => {
+      b.onclick = () => {
+        if (state.dungeon.tries <= 0) { toast('⚠️ Hết lượt Hầm Ngục hôm nay! Ngày mai mở hầm hệ mới.'); return; }
+        startDungeonBattle(elem, +b.dataset.dgFight);
+      };
+    });
+    root.querySelectorAll('[data-dg-sweep]').forEach(b => {
+      b.onclick = () => {
+        if (state.dungeon.tries <= 0) { toast('⚠️ Hết lượt Hầm Ngục hôm nay!'); return; }
+        const L = +b.dataset.dgSweep;
+        state.dungeon.tries--;
+        state.stats.dungeon++;
+        const got = grantReward(dungeonReward(L));
+        addPlayerExp(30 + L * 10);
+        SFX.coinGain();
+        saveGame();
+        toast(`⚡ Quét nhanh Hầm ${info.name} cấp ${L}: ${got.join(' • ')}`);
+        renderScreen();
+      };
+    });
+  }
+
+  function startDungeonBattle(elem, L) {
+    const leaderCard = state.squad[0] ? getCard(state.squad[0]) : null;
+    const leaderHero = leaderCard ? getHero(leaderCard.heroId) : null;
+    const synTotals = calcSquadSynergies().totals;
+    const allies = state.formation.map((id, idx) => (id && getCard(id) ? buildBattleUnit(getCard(id), 'ally', idx, leaderHero, synTotals) : null));
+    const enemies = [null, null, null, null, null, null];
+    const slots = [0, 1, 2, 3, 5];
+    dungeonEnemies(elem, L).forEach((ec, i) => { enemies[slots[i]] = buildBattleUnit(ec, 'enemy', slots[i], null); });
+    launchBattle({
+      mode: 'dungeon',
+      title: `HẦM ${ELEM_INFO[elem].name.toUpperCase()} • CẤP ${L}`,
+      theme: `dark-theme dg-arena-${elem}`,
+      allies,
+      enemies,
+      meta: { elem, L }
     });
   }
 
@@ -2498,7 +3044,7 @@
       const r = Math.random();
       const log = document.getElementById('explore-log');
       if (r < 0.30) {
-        const g = 6500 + state.lv * 600;
+        const g = 2500 + state.lv * 180;
         state.gold += g;
         log.innerHTML = `<div class="list-card-row" style="border-color:#fde047">🪙 Phát hiện Kho Mạch Cổ: Nhận <b style="color:#fde047">+${fmtNum(g)} Vàng</b> & +18 EXP!</div>`;
       } else if (r < 0.52) {
@@ -2506,7 +3052,7 @@
         state.mats[mIdx]++;
         log.innerHTML = `<div class="list-card-row" style="border-color:#c084fc"><div style="width:36px;height:36px">${ART.matSVG(mIdx)}</div><span>🔮 Đào trúng <b>1x ${D.EVO_MATS[mIdx].name}</b>!</span></div>`;
       } else if (r < 0.68) {
-        const gems = 25 + Math.floor(Math.random() * 30);
+        const gems = 8 + Math.floor(Math.random() * 10);
         state.gems += gems;
         log.innerHTML = `<div class="list-card-row" style="border-color:#fb7185">💎 Bắt được Tín Hiệu Hiếm: Nhận <b style="color:#fda4af">+${gems} Ngọc Đỏ</b>!</div>`;
       } else if (r < 0.80) {
@@ -2665,7 +3211,7 @@
       name: names[Math.floor(Math.random() * names.length)],
       cells: enemyCells,
       power,
-      goldReward: Math.round((8500 + power * 0.45) * (ui.pvpBonusReward ? 2 : 1)),
+      goldReward: Math.round(Math.min(60000, 5000 + power * 0.15) * (ui.pvpBonusReward ? 2 : 1)),
       trophyReward: ui.pvpBonusReward ? 28 : 18
     };
   }
@@ -2816,13 +3362,13 @@
       </div>
 
       <div style="font-size:11px;color:#cbd5e1;margin-bottom:9px">
-        Chinh phục 3 chiến trường đặc biệt hàng ngày để săn <b>Thần Khí Đỏ 7★</b>, <b>Búa Rèn +15</b>, <b>Ngọc Đỏ</b> và tăng sản lượng <b>Rương AFK (${fmtNum(afk.goldPerHour)} Vàng/giờ)</b>!
+        Chinh phục 4 chiến trường đặc biệt hàng ngày để săn <b>Thần Khí Đỏ 7★</b>, <b>Búa Rèn +15</b>, <b>Ngọc Đỏ</b> và tăng sản lượng <b>Rương AFK (${fmtNum(afk.goldPerHour)} Vàng/giờ)</b>!
       </div>
 
       <div class="hub-arena-trio">
         <div class="hub-portal-card boss" data-cq-go="boss">
           ${state.worldBoss.triesLeft > 0 ? `<span class="hub-pill-tag">${state.worldBoss.triesLeft} lượt miễn phí</span>` : ''}
-          <img src="ui/banner_boss.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_boss.webp';this.classList.add('fallback')">
+          <img src="ui/banner_boss.webp?v=39" class="hub-banner-art" alt="" onerror="this.src='ui/hub_boss.webp?v=40';this.classList.add('fallback')">
           <div class="hub-banner-txt">
             <div class="hub-portal-name">BOSS THẾ GIỚI</div>
             <div class="hub-portal-sub">Rồng Ngàn Tuổi &amp; Baron Hư Không</div>
@@ -2832,7 +3378,7 @@
 
         <div class="hub-portal-card tower" data-cq-go="tower">
           <span class="hub-pill-tag" style="background:linear-gradient(180deg,#7e22ce,#4c1d95)">Tầng ${state.towerFloor}/100</span>
-          <img src="ui/banner_tower.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_tower.webp';this.classList.add('fallback')">
+          <img src="ui/banner_tower.webp?v=39" class="hub-banner-art" alt="" onerror="this.src='ui/hub_tower.webp?v=40';this.classList.add('fallback')">
           <div class="hub-banner-txt">
             <div class="hub-portal-name">THÁP 100 TẦNG</div>
             <div class="hub-portal-sub">Leo Tháp Miễn Phí Năng Lượng</div>
@@ -2842,11 +3388,20 @@
 
         <div class="hub-portal-card cup" data-cq-go="cup">
           <span class="hub-pill-tag" style="background:linear-gradient(180deg,#b45309,#78350f)">🏆 ${state.cup.titles || 0} Cúp</span>
-          <img src="ui/banner_cup.webp" class="hub-banner-art" alt="" onerror="this.src='ui/hub_cup.webp';this.classList.add('fallback')">
+          <img src="ui/banner_cup.webp?v=39" class="hub-banner-art" alt="" onerror="this.src='ui/hub_cup.webp?v=40';this.classList.add('fallback')">
           <div class="hub-banner-txt">
             <div class="hub-portal-name">CÚP 16 ĐỘI</div>
             <div class="hub-portal-sub">Đang ở: ${cupLabel}</div>
             <div style="font-size:9.8px;color:#cbd5e1;margin-top:4px;text-shadow:0 1px 2px #000">👑 Loại trực tiếp 4 vòng • Vô địch nhận 600 Ngọc</div>
+          </div>
+        </div>
+        <div class="hub-portal-card dungeon" data-cq-go="dungeon">
+          <span class="hub-pill-tag" style="background:linear-gradient(180deg,#0f766e,#134e4a)">${state.dungeon.tries}/${DUNGEON_TRIES} lượt</span>
+          <img src="ui/elem/${dungeonOpenElems()[0]}.webp?v=39" class="hub-banner-art" alt="" style="object-position:50% 40%">
+          <div class="hub-banner-txt">
+            <div class="hub-portal-name">HẦM NGỤC NGUYÊN TỐ</div>
+            <div class="hub-portal-sub">Hôm nay: ${dungeonOpenElems().map(e => ELEM_INFO[e].icon + ' ' + ELEM_INFO[e].name).join(' & ')}</div>
+            <div style="font-size:9.8px;color:#cbd5e1;margin-top:4px;text-shadow:0 1px 2px #000">🔮 Săn Đá Tiến Hóa • Mỗi ngày một hệ</div>
           </div>
         </div>
       </div>
@@ -3121,8 +3676,12 @@
     document.getElementById('tw-claim-afk').onclick = () => claimAfkChest();
     document.getElementById('tw-fast-afk').onclick = () => {
       if (!freeFast) {
-        if (state.gems < 50) { toast('⚠️ Cần 50 Ngọc Đỏ để thu nhanh 2 giờ tài nguyên AFK!'); return; }
-        state.gems -= 50;
+        if (!state.afkPaid || state.afkPaid.day !== today) state.afkPaid = { day: today, n: 0 };
+        if (state.afkPaid.n >= 3) { toast('⚠️ Hôm nay đã càn quét đủ lượt, mai quay lại nhé!'); return; }
+        const fastCost = 50 * (state.afkPaid.n + 1);
+        if (state.gems < fastCost) { toast(`⚠️ Cần ${fastCost} Ngọc Đỏ để thu nhanh 2 giờ tài nguyên AFK!`); return; }
+        state.gems -= fastCost;
+        state.afkPaid.n++;
       } else {
         state.afkFastDay = today;
       }
@@ -3845,7 +4404,7 @@
         <button class="back-btn" id="sk-back">← Home</button>
       </div>
       <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px">
-        Mở khóa <b>Trang Phục Thần Thoại</b> đổi ngay diện mạo thẻ bài 3D tràn khung, ảnh đại diện xuất chiêu Cut-In và tăng vĩnh viễn <b>+12% → +15% sức mạnh</b>! (Mẹo: Nhập code <b style="color:#fde047">ZELDA60</b> nhận miễn phí Skin Phong Ba Siêu Phẩm!).
+        Mở khóa <b>Trang Phục Thần Thoại</b> đổi ngay diện mạo thẻ bài 3D tràn khung, ảnh đại diện xuất chiêu Cut-In và tăng vĩnh viễn <b>+12% → +15% sức mạnh</b>!.
       </div>
 
       ${skins.map(sk => {
@@ -3884,7 +4443,7 @@
       btn.onclick = () => {
         const sk = skins.find(s => s.id === btn.dataset.buySkin);
         if (!sk) return;
-        if (state.gems < sk.priceGems) { toast(`⚠️ Cần ${fmtNum(sk.priceGems)} Ngọc Đỏ! Nhập Giftcode ZELDA60 để nhận ngay 4.000 Ngọc!`); return; }
+        if (state.gems < sk.priceGems) { toast(`⚠️ Cần ${fmtNum(sk.priceGems)} Ngọc Đỏ! Kiếm thêm ở Nhiệm Vụ & Thành Tựu!`); return; }
         state.gems -= sk.priceGems;
         if (!state.ownedSkins.includes(sk.id)) state.ownedSkins.push(sk.id);
         state.activeSkins[sk.heroId] = sk.id;
@@ -3922,6 +4481,10 @@
   }
 
   // ================= 9. ENGINE CHIẾN ĐẤU TURN-BASED BÀN CỜ 2x3 (CÓ KÍCH HỆ, NỘI TẠI MOBA & PHÉP BỔ TRỢ) =================
+  // Vòng hào quang dưới chân trong trận, đẹp dần theo cấp bậc thẻ (hero3d.js makeAura)
+  const AURA_NAMES = ['Vòng Đá', 'Vòng Ngọc Bích', 'Vòng Cổ Ngữ', 'Vòng Tinh Cầu', 'Vòng Lục Tinh', 'Vòng Long Hỏa'];
+  const AURA_DESC = ['', 'Thêm vòng khắc vạch xoay ngược', 'Thêm vòng chữ cổ phát sáng xoay', 'Thêm 2 tinh cầu bay quanh', 'Lục giác tinh + 3 tinh cầu + đốm sáng bốc lên', 'Cột sáng xoay, vòng gai lửa, 5 tinh cầu'];
+
   function buildBattleUnit(cardInst, side, slot, auraHero, synTotals = null) {
     if (!cardInst) return null;
     const h = getHero(cardInst.heroId);
@@ -4060,6 +4623,20 @@
     ui.battle.timer = setTimeout(stepBattleTurn, 550);
   }
 
+  // Biểu tượng vẽ tay (SVG) cho nút trong trận & phép bổ trợ: huy hiệu tròn viền vàng, hình màu theo phép
+  const B_ICON_PATH = {
+    ignite:  '<path d="M12 2.2c1.2 4.1 5.6 5.6 5.6 10.9a5.6 5.6 0 0 1-11.2 0c0-2.4 1.3-4 2.6-5.1-.1 1.9.7 3.3 2 3.9-.3-3.3-.3-6.6 1-9.7z"/><path d="M12 13.2c.6 1.6 2.4 2.2 2.4 4.1a2.4 2.4 0 0 1-4.8 0c0-1.4.9-2.6 2.4-4.1z" fill="#fff8e0" opacity=".85"/>',
+    heal:    '<path d="M9.4 3.6h5.2v5.8h5.8v5.2h-5.8v5.8H9.4v-5.8H3.6V9.4h5.8z"/><path d="M10.6 4.8h2v5.8" fill="none" stroke="#fff" stroke-width="1" opacity=".6"/>',
+    barrier: '<path d="M12 2.4l8.2 3v6.2c0 5.1-3.5 8.8-8.2 10.1-4.7-1.3-8.2-5-8.2-10.1V5.4z"/><path d="M12 5.2v14.1c3.1-1.2 5.4-3.9 5.4-7.6V7.2z" fill="#000" opacity=".22"/><path d="M12 8l1.2 2.5 2.7.3-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.3z" fill="#fff8e0"/>',
+    clarity: '<path d="M12 2.4c3.8 4.6 6.4 8.2 6.4 11.6a6.4 6.4 0 0 1-12.8 0c0-3.4 2.6-7 6.4-11.6z"/><path d="M12.9 8.2l-3.4 5h2.3l-.9 4.4 3.6-5.5h-2.4z" fill="#fff"/>',
+    exhaust: '<rect x="2.6" y="8" width="10.4" height="6.4" rx="3.2" fill="none" stroke="currentColor" stroke-width="2.4" transform="rotate(-35 7.8 11.2)"/><rect x="11" y="9.6" width="10.4" height="6.4" rx="3.2" fill="none" stroke="currentColor" stroke-width="2.4" transform="rotate(-35 16.2 12.8)"/>',
+    speed:   '<path d="M4 5.5l6.5 6.5L4 18.5z"/><path d="M12 5.5l6.5 6.5L12 18.5z"/>',
+    skip:    '<path d="M3.5 5.5l7 6.5-7 6.5z"/><path d="M10.5 5.5l7 6.5-7 6.5z"/><rect x="18.2" y="5.5" width="2.6" height="13" rx="1"/>',
+  };
+  function bIcon(key, color) {
+    return `<span class="bico" style="--c:${color}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${B_ICON_PATH[key] || ''}</svg></span>`;
+  }
+
   function refreshSpellButtonsDOM() {
     const b = ui.battle;
     if (!b) return;
@@ -4070,7 +4647,7 @@
       if (!sp) return;
       const cd = b.spellCds[i] || 0;
       btn.classList.toggle('on-cd', cd > 0);
-      btn.innerHTML = `${sp.icon} ${sp.name}${cd > 0 ? ` (${cd})` : ''}`;
+      btn.innerHTML = `${bIcon(sp.id, sp.color)}<span>${sp.name}</span>${cd > 0 ? `<em class="bico-cd">${cd}</em>` : ''}`;
     });
   }
 
@@ -4159,6 +4736,7 @@
           <div class="board-cell" id="bcell-${isEnemy ? 'e' : 'a'}-${idx}">
             <div class="bunit-wrap ${u.hp <= 0 ? 'dead' : ''}" id="bunit-${isEnemy ? 'e' : 'a'}-${idx}">
               ${ART.renderCardHTML(u.card, { hideLv: false })}
+              <div class="bunit-lv" style="--rc:${D.RARITIES[u.card.rarity].color}">Lv.${u.card.lv}<i>${'★'.repeat(D.RARITIES[u.card.rarity].stars)}</i></div>
               <div class="bunit-bars">
                 <div class="hp-mini ${isEnemy ? 'enemy' : ''}"><i style="width:${hpPct}%"></i></div>
                 <div class="mp-mini"><i style="width:${mpPct}%"></i></div>
@@ -4168,7 +4746,7 @@
       }).join('');
     };
 
-    let topEnemyHTML = `<div class="board-grid6">${drawSide(b.enemies, true)}</div>`;
+    let topEnemyHTML = `<div class="board-grid6 side-e">${drawSide(b.enemies, true)}</div>`;
     if (b.mode === 'worldboss' && b.enemies[1]) {
       const bossU = b.enemies[1];
       const hpPct = Math.max(0, Math.min(100, (bossU.hp / bossU.maxHp) * 100));
@@ -4198,26 +4776,28 @@
     const sp1 = (D.SUMMONER_SPELLS || []).find(s => s.id === state.spells[1]) || D.SUMMONER_SPELLS[1];
 
     root.innerHTML = `
-      <div class="arena-stage ${b.theme}">
+      <div class="arena-stage ${b.theme} ${b.mode !== 'worldboss' ? 'diag' : ''}">
         ${b.synergies && b.synergies.length ? `
           <div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin-bottom:3px">
             ${b.synergies.slice(0, 4).map(s => `<span class="syn-chip ${s.type === 'bond' ? 'bond' : ''}" style="font-size:8.5px;padding:1px 6px">${s.name}</span>`).join('')}
           </div>
         ` : ''}
         ${topEnemyHTML}
-        <div class="battle-banner-mid">${b.title} • LƯỢT <span id="b-round">${b.round}</span>/${b.maxRounds}</div>
-        <div class="board-grid6">${drawSide(b.allies, false)}</div>
+        <div class="battle-banner-mid"><span class="bt-vs a">PHE TA <b id="bt-alive-a">${b.allies.filter(u => u && u.hp > 0).length}</b></span><span class="bt-round">${b.title}<small>LƯỢT <span id="b-round">${b.round}</span>/${b.maxRounds}</small></span><span class="bt-vs e"><b id="bt-alive-e">${b.enemies.filter(u => u && u.hp > 0).length}</b> PHE ĐỊCH</span></div>
+        <div class="board-grid6 side-a">${drawSide(b.allies, false)}</div>
 
         <div class="battle-ctrl-bar" style="gap:5px;flex-wrap:wrap">
-          <button class="spd-btn ${b.speed === 2 ? 'is-x2' : ''}" id="btn-b-spd" title="Chuyển đổi tốc độ đánh x1 / x2">⏩ x${b.speed}</button>
-          <button class="spell-battle-btn" id="btn-spell-0" title="${sp0.desc}">${sp0.icon} ${sp0.name}</button>
-          <button class="spell-battle-btn" id="btn-spell-1" title="${sp1.desc}">${sp1.icon} ${sp1.name}</button>
-          <button class="mini-act-btn" id="btn-b-skip">⚡ Nhanh</button>
+          <button class="spd-btn ${b.speed === 2 ? 'is-x2' : ''}" id="btn-b-spd" title="Chuyển đổi tốc độ đánh x1 / x2">${bIcon('speed', b.speed === 2 ? '#1c1206' : '#fde68a')}<span>x${b.speed}</span></button>
+          <button class="spell-battle-btn" id="btn-spell-0" title="${sp0.desc}">${bIcon(sp0.id, sp0.color)}<span>${sp0.name}</span></button>
+          <button class="spell-battle-btn" id="btn-spell-1" title="${sp1.desc}">${bIcon(sp1.id, sp1.color)}<span>${sp1.name}</span></button>
+          <button class="mini-act-btn" id="btn-b-skip">${bIcon('skip', '#7dd3fc')}<span>Bỏ qua</span></button>
         </div>
       </div>
     `;
 
     refreshSpellButtonsDOM();
+    // Sàn đấu + tướng 3D (three.js) — tắt được trong Cài đặt
+    if (window.HERO3D) window.HERO3D.attach(root.querySelector('.arena-stage'), b, { heroes: true, floor: true });
     document.getElementById('btn-spell-0').onclick = () => castSummonerSpell(0);
     document.getElementById('btn-spell-1').onclick = () => castSummonerSpell(1);
     document.getElementById('btn-b-spd').onclick = () => {
@@ -4226,7 +4806,7 @@
       saveGame();
       const spdBtn = document.getElementById('btn-b-spd');
       if (spdBtn) {
-        spdBtn.textContent = '⏩ x' + b.speed;
+        spdBtn.innerHTML = bIcon('speed', b.speed === 2 ? '#1c1206' : '#fde68a') + '<span>x' + b.speed + '</span>';
         spdBtn.classList.toggle('is-x2', b.speed === 2);
       }
       toast(`⚡ Tốc độ chiến đấu: x${b.speed}`);
@@ -4245,7 +4825,14 @@
     const div = document.createElement('div');
     div.className = `float-pop ${cls}`;
     div.textContent = text;
-    cell.appendChild(div);
+    const stage3d = cell.closest('.arena-stage.has-3d');
+    if (stage3d) {
+      // Có lớp tướng 3D phủ trên thẻ: đặt số sát thương lên trên cùng
+      const sr = stage3d.getBoundingClientRect(), cr = cell.getBoundingClientRect();
+      div.style.left = (cr.left - sr.left + cr.width / 2) + 'px';
+      div.style.top = (cr.top - sr.top + cr.height * 0.25) + 'px';
+      stage3d.appendChild(div);
+    } else cell.appendChild(div);
     setTimeout(() => div.remove(), 800);
   }
 
@@ -4254,6 +4841,12 @@
     const wrap = document.getElementById(`bunit-${prefix}-${u.slot}`);
     if (!wrap) return;
     if (u.hp <= 0) wrap.classList.add('dead');
+    const bb = ui.battle;
+    if (bb) {
+      const ea = document.getElementById('bt-alive-a'), ee = document.getElementById('bt-alive-e');
+      if (ea) ea.textContent = bb.allies.filter(x => x && x.hp > 0).length;
+      if (ee) ee.textContent = bb.enemies.filter(x => x && x.hp > 0).length;
+    }
     const hpFill = wrap.querySelector('.hp-mini > i');
     const mpFill = wrap.querySelector('.mp-mini > i');
     if (hpFill) hpFill.style.width = Math.max(0, Math.min(100, (u.hp / u.maxHp) * 100)) + '%';
@@ -4299,6 +4892,7 @@
     }
 
     const totalDealt = dmg;
+    attacker.dealt = (attacker.dealt || 0) + dmg; // cho bảng MVP cuối trận
     if (defender.shield > 0) {
       const absorb = Math.min(defender.shield, dmg);
       defender.shield -= absorb;
@@ -4639,6 +5233,8 @@
       SFX.win(mvpCard ? mvpCard.heroId : null);
       // Cộng số trận thắng cho các thẻ trong đội
       state.squad.forEach(id => { const c = id && getCard(id); if (c) c.wins = (c.wins || 0) + 1; });
+      state.stats.wins++;
+      if (b.mode === 'pvp') state.stats.pvpWins++;
 
       if (b.mode === 'pve') {
         const { chapIdx, stageIdx, stageData, chapData } = b.meta;
@@ -4698,6 +5294,7 @@
           state.mats[matIdx] = (state.mats[matIdx] || 0) + 2;
           if (spec.equipDrop) state.equipBag.push(spec.equipDrop.id);
         }
+        state.stats.towerBest = Math.max(state.stats.towerBest || 0, spec.floor);
         if (state.towerFloor <= spec.floor && spec.floor < 100) {
           state.towerFloor = spec.floor + 1;
           nextTowerFloor = state.towerFloor;
@@ -4708,6 +5305,21 @@
             🪙 +<b style="color:#fde047">${fmtNum(spec.gold)} Vàng</b> &nbsp;•&nbsp; 💎 +<b style="color:#fda4af">${spec.gems} Ngọc</b><br>
             🔨 +<b style="color:#fde047">${spec.hammers} Búa Rèn</b> &nbsp;•&nbsp; ⏳ <b>Tăng sản lượng Rương AFK!</b>
             ${spec.equipDrop ? `<br>🌟 Thưởng Tầng Boss: <b style="color:#4ade80">${spec.equipDrop.name}</b>` : ''}
+          </div>
+        `;
+      } else if (b.mode === 'dungeon') {
+        const { elem, L } = b.meta;
+        state.dungeon.tries = Math.max(0, state.dungeon.tries - 1);
+        state.dungeon.best[elem] = Math.max(state.dungeon.best[elem] || 0, L);
+        state.stats.dungeon++;
+        const got = grantReward(dungeonReward(L));
+        addPlayerExp(30 + L * 10);
+        customTitle = `🏯 PHÁ HẦM ${ELEM_INFO[elem].name.toUpperCase()} CẤP ${L}!`;
+        summaryHTML = `
+          <div style="font-size:12.5px;line-height:1.7;margin-bottom:10px">
+            ${got.join('<br>')}
+            ${L < DUNGEON_LEVELS.length && state.dungeon.best[elem] === L ? `<br>🔓 Đã mở <b style="color:#4ade80">Cấp ${L + 1}: ${DUNGEON_LEVELS[L].name}</b>` : ''}
+            <br><span style="color:#94a3b8;font-size:11px">Lượt còn hôm nay: ${state.dungeon.tries}/${DUNGEON_TRIES}</span>
           </div>
         `;
       } else if (b.mode === 'cup') {
@@ -4743,7 +5355,7 @@
         const en = b.meta;
         state.gold += en.goldReward;
         state.trophies += en.trophyReward;
-        const gemWin = ui.pvpBonusReward ? 40 : 20;
+        const gemWin = ui.pvpBonusReward ? 20 : 8;
         state.gems += gemWin;
         addPlayerExp(40);
         ui.pvpBonusReward = false;
@@ -4773,13 +5385,24 @@
 
     saveGame();
     const showWinColor = isWin || b.mode === 'worldboss';
+    // Khung kết quả: dải băng, sao đánh giá, MVP, phần thưởng
+    const allyList = b.allies.filter(Boolean);
+    const aliveRatio = allyList.length ? allyList.filter(u => u.hp > 0).length / allyList.length : 0;
+    const resStars = !showWinColor ? 0 : b.mode === 'worldboss' ? 3 : aliveRatio >= 0.8 ? 3 : aliveRatio >= 0.5 ? 2 : 1;
+    const mvp = allyList.slice().sort((x, y) => (y.dealt || 0) - (x.dealt || 0))[0];
+    const ribbon = b.mode === 'worldboss' ? 'TỔNG KẾT' : isWin ? 'CHIẾN THẮNG' : 'THẤT BẠI';
     openModal(`
-      <div style="text-align:center;padding:6px">
-        <div style="font-size:18px;font-weight:900;color:${showWinColor ? '#fde047' : '#f87171'};margin-bottom:8px">
-          ${customTitle}
-        </div>
-        ${summaryHTML}
-        <div style="display:flex;gap:7px">
+      <div class="res-wrap ${showWinColor ? 'win' : 'lose'}">
+        <div class="res-rays"></div>
+        <div class="res-ribbon"><span>${ribbon}</span></div>
+        <div class="res-stars">${[1, 2, 3].map(i => `<i class="${i <= resStars ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.18}s">★</i>`).join('')}</div>
+        <div class="res-sub">${customTitle}</div>
+        ${mvp ? `<div class="res-mvp">
+          <div class="res-mvp-img"><img src="heroes_cut/${mvp.hero.id}.webp?v=36" onerror="this.onerror=null;this.src='heroes/${mvp.hero.id}.webp?v=36'" alt=""></div>
+          <div class="res-mvp-txt"><span class="res-mvp-tag">MVP</span><b>${mvp.hero.name}</b><small>⚔ Gây ${fmtNum(mvp.dealt || 0)} sát thương</small></div>
+        </div>` : ''}
+        <div class="res-rewards"><div class="res-rw-head">${showWinColor ? 'PHẦN THƯỞNG' : 'LỜI KHUYÊN'}</div>${summaryHTML}</div>
+        <div class="res-btns">
           <button class="primary-btn ${nextTowerFloor ? '' : 'gold-btn'}" id="btn-battle-done">Tiếp tục</button>
           ${nextTowerFloor ? `<button class="primary-btn gold-btn" id="btn-next-tower">⚔️ Leo Tầng ${nextTowerFloor}</button>` : ''}
         </div>
@@ -4819,16 +5442,16 @@
     const navBarHTML = `
       <div class="plaza-seg-bar">
         <button class="plaza-seg-btn ${tab === 'shop' ? 'active' : ''}" data-plaza-tab="shop">
-          <img src="ui/nav_shop.webp" alt="">
+          <img src="ui/nav_shop.webp?v=40" alt="">
           <span>CỬA HÀNG</span>
         </button>
         <button class="plaza-seg-btn ${tab === 'top' ? 'active' : ''}" data-plaza-tab="top">
-          <img src="ui/nav_top.webp" alt="">
+          <img src="ui/nav_top.webp?v=40" alt="">
           <span>TOP #${myRank}</span>
         </button>
         <button class="plaza-seg-btn ${tab === 'friends' ? 'active' : ''}" data-plaza-tab="friends">
           ${!gifted ? '<span class="upd-dot" style="top:2px;right:3px"></span>' : ''}
-          <img src="ui/nav_friends.webp" alt="">
+          <img src="ui/nav_friends.webp?v=40" alt="">
           <span>BẠN BÈ</span>
         </button>
       </div>
@@ -4870,23 +5493,24 @@
         </div>
 
         <div class="plaza-hero-gacha">
-          <div style="flex:1;min-width:0">
+          <img class="gacha-art" src="heroes_cut/${(D.HEROES.filter(h => !h.fodder).slice(-1)[0] || D.HEROES[0]).id}.webp?v=36" alt="" onerror="this.remove()">
+          <div style="flex:1;min-width:0;position:relative;z-index:1">
             <div style="font-size:10px;font-weight:900;color:#facc15;letter-spacing:0.4px">GÓI ĐỀ XUẤT • BẢO HIỂM TÍM / CAM / ĐỎ</div>
             <div style="font-size:13px;font-weight:900;color:#fff7d6;margin:1px 0">👑 Đại Triệu Hồi Lõi Rồng x5</div>
             <div style="font-size:10px;color:#cbd5e1">Chắc chắn ra ít nhất 1 Siêu Tướng 5★–7★!</div>
           </div>
-          <button class="primary-btn gold-btn" id="gacha-gem5" style="width:auto;padding:8px 13px;font-size:12px;flex-shrink:0">💎 800</button>
+          <button class="primary-btn gold-btn" id="gacha-gem5" style="width:auto;padding:10px 16px;font-size:14px;flex-shrink:0;position:relative;z-index:1">💎 800</button>
         </div>
 
         <div class="plaza-grid2">
-          <div class="plaza-box-card" style="border-color:#15803d">
+          <div class="plaza-box-card tone-green">
             <div>
               <div style="font-weight:900;font-size:11.5px;color:#4ade80">🤝 Quay Tình Bạn x1</div>
               <div style="font-size:9.8px;color:#cbd5e1;margin-top:2px">Thẻ 2★–4★ dùng làm phôi Cường Hóa</div>
             </div>
             <button class="mini-act-btn" id="gacha-friend" style="justify-content:center;width:100%">Quay (100 🤝)</button>
           </div>
-          <div class="plaza-box-card" style="border-color:#0284c7">
+          <div class="plaza-box-card tone-blue">
             <div>
               <div style="font-weight:900;font-size:11.5px;color:#38bdf8">💎 Triệu Hồi Đơn x1</div>
               <div style="font-size:9.8px;color:#cbd5e1;margin-top:2px">Thử vận may mở Siêu Tướng 4★–7★</div>
@@ -5092,7 +5716,7 @@
       };
 
       document.getElementById('gacha-gem5').onclick = () => {
-        if (state.gems < 800) { toast('⚠️ Không đủ 800 Ngọc Đỏ! Nhập Giftcode ZELDA60 nhận ngay 4.000 Ngọc!'); return; }
+        if (state.gems < 800) { toast('⚠️ Không đủ 800 Ngọc Đỏ! Kiếm thêm ở Nhiệm Vụ & Thành Tựu!'); return; }
         state.gems -= 800;
         const list = [rollPremiumCard(true), rollPremiumCard(false), rollPremiumCard(false), rollPremiumCard(false), rollPremiumCard(false)];
         list.forEach(c => state.cards.push(c));
@@ -5101,8 +5725,9 @@
       };
 
       document.getElementById('buy-energy').onclick = () => {
-        if (state.gems < 50) { toast('⚠️ Không đủ 50 Ngọc Đỏ!'); return; }
-        state.gems -= 50;
+        if (state.gems < rCost) { toast(`⚠️ Không đủ ${rCost} Ngọc Đỏ!`); return; }
+        state.gems -= rCost;
+        state.refill.n++;
         state.pveEn += 120;
         state.pvpEn += 300;
         saveGame();
@@ -5247,12 +5872,13 @@
         <!-- 1. ĐẶT TÊN CHIẾN BINH HIỂN THỊ -->
         <div class="set-card gold-border">
           <div class="set-card-head">
-            <span>${ART.ico('user', 14)} ĐẶT TÊN NHÂN VẬT TRONG GAME</span>
+            <span>${ART.ico('user', 14)} HỒ SƠ NHÂN VẬT</span>
             <span style="font-size:9.8px;color:#94a3b8">LV.${state.lv} • 🏆 ${fmtNum(state.trophies)}</span>
           </div>
-          <div style="display:flex;gap:6px">
-            <input id="set-name-inp" class="zc-input" maxlength="20" value="${escHtml(state.name)}" placeholder="Nhập tên nhân vật (2–20 ký tự)...">
-            <button class="mini-act-btn" id="set-save-name" style="flex-shrink:0;padding:0 12px;background:var(--gold);color:#000">Lưu tên</button>
+          <div class="set-prof-row">
+            ${avatarHTML(46)}
+            <div style="flex:1;min-width:0"><div class="prof-name" style="font-size:13px">${escHtml(state.name)}</div><div class="prof-sub">Đổi tên, ảnh đại diện & khung ảnh</div></div>
+            <button class="mini-act-btn" id="set-open-prof" style="flex-shrink:0;padding:0 12px;background:var(--gold);color:#000">Hồ sơ</button>
           </div>
         </div>
 
@@ -5301,13 +5927,6 @@
             <input id="set-code-inp" class="zc-input" placeholder="Nhập mã Giftcode..." style="text-transform:uppercase">
             <button class="mini-act-btn" id="set-claim-code" style="flex-shrink:0;padding:0 13px;background:var(--gold);color:#000">NHẬN</button>
           </div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-            <span style="font-size:9.8px;color:#94a3b8">Chạm nhận nhanh:</span>
-            ${allCodes.map(code => {
-              const used = state.usedCodes.includes(code);
-              return `<button class="mini-act-btn" data-set-qcode="${escHtml(code)}" ${used ? 'disabled style="opacity:0.42;padding:3px 7px;font-size:10px"' : 'style="padding:3px 7px;font-size:10px"'}>${used ? '✓ ' : ''}${escHtml(code)}</button>`;
-            }).join('')}
-          </div>
         </div>
 
         <!-- 5. KIỂM TRA & CẬP NHẬT PHIÊN BẢN MỚI -->
@@ -5331,25 +5950,8 @@
     document.getElementById('set-close-btn').onclick = () => { closeModal(); renderScreen(); };
 
     // 1. Lưu tên nhân vật
-    const saveNameHandler = async () => {
-      const inp = document.getElementById('set-name-inp');
-      const btn = document.getElementById('set-save-name');
-      const val = inp ? inp.value.trim() : '';
-      if (val.length < 2) { toast('⚠️ Tên nhân vật cần từ 2 đến 20 ký tự!'); return; }
-      if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu...'; }
-      if (zc) {
-        const r = await zc.setPlayerName(val);
-        if (!r.ok) { toast('⚠️ ' + r.error); if (btn) { btn.disabled = false; btn.textContent = 'Lưu tên'; } return; }
-      } else {
-        state.name = val.slice(0, 20);
-        saveGame();
-      }
-      renderHUD();
-      toast(`✨ Đã đặt tên chiến binh: ${state.name}!`);
-      openSettingsModal(authMode);
-    };
-    document.getElementById('set-save-name').onclick = saveNameHandler;
-    document.getElementById('set-name-inp').onkeydown = e => { if (e.key === 'Enter') saveNameHandler(); };
+
+    document.getElementById('set-open-prof').onclick = () => { SFX.click(); openProfileModal(); };
 
     // 2. Sự kiện Đăng nhập / Đăng ký / Google / Sao lưu / Đăng xuất
     if (logged) {
@@ -5427,11 +6029,6 @@
         if (redeemGiftcode(e.currentTarget.value)) openSettingsModal(authMode);
       }
     };
-    document.querySelectorAll('[data-set-qcode]').forEach(btn => {
-      btn.onclick = () => {
-        if (redeemGiftcode(btn.dataset.setQcode)) openSettingsModal(authMode);
-      };
-    });
 
     // 5. Kiểm tra cập nhật
     document.getElementById('set-check-upd').onclick = () => {
@@ -5456,17 +6053,22 @@
     const setBtn = document.getElementById('btn-settings');
     if (setBtn) setBtn.onclick = () => openSettingsModal('login');
     const profBtn = document.getElementById('btn-player-profile');
-    if (profBtn) profBtn.onclick = () => openSettingsModal('login');
+    if (profBtn) profBtn.onclick = () => { SFX.click(); openProfileModal(); };
     document.getElementById('btn-quick-shop').onclick = () => { navigate('shop'); };
     document.getElementById('btn-refill').onclick = () => {
       SFX.click();
+      const rDay = new Date().toISOString().slice(0, 10);
+      if (!state.refill || state.refill.day !== rDay) state.refill = { day: rDay, n: 0 };
+      const REFILL_COSTS = [50, 100, 200, 400];
+      if (state.refill.n >= REFILL_COSTS.length) { toast('⚠️ Hôm nay đã sạc đủ 4 lần, mai quay lại nhé!'); return; }
+      const rCost = REFILL_COSTS[state.refill.n];
       openModal(`
         <div style="text-align:center">
           <div style="font-weight:900;font-size:14px;color:var(--gold-bright);margin-bottom:8px">⚡ TRẠM SẠC NĂNG LƯỢNG NHANH</div>
-          <div style="font-size:12px;color:#cbd5e1;margin-bottom:12px">Dùng <b>💎 50 Ngọc Đỏ</b> để hồi ngay <b>+120 Sét Vàng</b> (Đi Săn) và <b>+300 Sét Cam</b> (PvP Quất Đê)?</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-bottom:12px">Dùng <b>💎 ${rCost} Ngọc Đỏ</b> để hồi ngay <b>+120 Sét Vàng</b> (Đi Săn) và <b>+300 Sét Cam</b> (PvP Quất Đê)?<br><span style="font-size:10.5px;color:#94a3b8">Lần ${state.refill.n + 1}/4 hôm nay • giá tăng dần mỗi lần</span></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <button class="back-btn" id="m-ref-no">Để sau</button>
-            <button class="primary-btn gold-btn" id="m-ref-yes">Sạc ngay (💎 50)</button>
+            <button class="primary-btn gold-btn" id="m-ref-yes">Sạc ngay (💎 ${rCost})</button>
           </div>
         </div>
       `);
@@ -5518,7 +6120,7 @@
       '✦ Mẹo: Dùng Búa Rèn đập trang bị lên +15 để tăng thêm +120% chỉ số và mở Nội Tại MOBA!',
       '✦ Mẹo: Leo Tháp Thử Thách 100 Tầng càng cao, Rương Treo Máy AFK nhả Vàng & Búa càng lớn!',
       '✦ Mẹo: Đừng quên bấm tay 2 Phép Bổ Trợ trên thanh điều khiển giữa trận để lật kèo quyết định!',
-      '✦ Mẹo: Nhập mã ZELDA60 tại mục Quà & Code để nhận Kiếm Ma 7★, Long Vương 7★ & Trang Phục!'
+      '✦ Mẹo: Làm Nhiệm Vụ hằng ngày & Thành Tựu để nhận Ngọc Đỏ triệu hồi tướng mạnh!'
     ];
     if (tipEl) tipEl.textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
 
@@ -5532,9 +6134,9 @@
       'ui/logo_crest.webp?v=34',
       'frames/frame_white.webp', 'frames/frame_green.webp', 'frames/frame_blue.webp',
       'frames/frame_purple.webp', 'frames/frame_orange.webp', 'frames/frame_red.webp',
-      'ui/elem/fire.webp', 'ui/elem/ice.webp', 'ui/elem/holy.webp', 'ui/elem/dark.webp',
-      'ui/elem/wind.webp', 'ui/elem/earth.webp', 'ui/elem/lightning.webp', 'ui/elem/poison.webp',
-      'ui/hub_boss.webp', 'ui/hub_tower.webp', 'ui/hub_cup.webp',
+      'ui/elem/fire.webp?v=39', 'ui/elem/ice.webp?v=39', 'ui/elem/holy.webp?v=39', 'ui/elem/dark.webp?v=39',
+      'ui/elem/wind.webp?v=39', 'ui/elem/earth.webp?v=39', 'ui/elem/lightning.webp?v=39', 'ui/elem/poison.webp?v=39',
+      'ui/hub_boss.webp?v=40', 'ui/hub_tower.webp?v=40', 'ui/hub_cup.webp?v=40',
       ...squadHeroKeys.map(k => `heroes_cut/${k}.webp?v=32`)
     ];
 
@@ -5618,6 +6220,10 @@
     bindGlobalControls();
     renderScreen();
     runBootLoader();
+    setTimeout(() => {
+      const bd = document.getElementById('modal-backdrop');
+      if (canClaimLogin() && !(bd && bd.classList.contains('open'))) openDailyLoginModal();
+    }, 2600);
     tickTimer = setInterval(updateEnergyTimers, 1000);
     if (window.UPDATER) {
       window.UPDATER.init({

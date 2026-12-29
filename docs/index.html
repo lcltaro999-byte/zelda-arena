@@ -7,7 +7,7 @@
   <title>Zelda Arena</title>
   <link rel="icon" type="image/png" href="icon.png?v=37">
   <link rel="stylesheet" href="fonts/fonts.css?v=37">
-  <link rel="stylesheet" href="style.css?v=37">
+  <link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
   <div id="phone-shell">
@@ -43,7 +43,7 @@
     <header id="top-hud">
       <div class="hud-row1">
         <button class="player-badge player-badge-btn" id="btn-player-profile" title="Hồ sơ • Đặt tên • Tài khoản ZELDA CLOUD">
-          <img src="ui/logo_crest.webp?v=37" alt="Z" class="z-emblem-img">
+          <span id="hud-avatar" class="hud-avatar"></span>
           <span class="lv-orb" id="hud-lv">16</span>
           <span class="player-name" id="hud-name">ZeldaMaster</span>
           <span class="hud-cloud-pill" id="hud-cloud-pill">Đăng nhập</span>
@@ -104,25 +104,25 @@
     <!-- THANH ĐIỀU HƯỚNG ĐÁY 5 MỤC RỘNG RÃI (GỘP SHOP • TOP • BẠN BÈ VÀO HỘI QUÁN) -->
     <nav id="bottom-nav">
       <button class="nav-tab active" data-nav="home">
-        <img src="ui/nav_home.webp" alt="" class="nav-emblem">
+        <img src="ui/nav_home.webp?v=40" alt="" class="nav-emblem">
         <span class="nav-lbl">HOME</span>
       </button>
       <button class="nav-tab" data-nav="hunt">
-        <img src="ui/nav_hunt.webp" alt="" class="nav-emblem">
+        <img src="ui/nav_hunt.webp?v=40" alt="" class="nav-emblem">
         <span class="nav-lbl">ĐI SĂN</span>
       </button>
       <button class="nav-tab" data-nav="pvp">
-        <img src="ui/nav_pvp.webp" alt="" class="nav-emblem">
+        <img src="ui/nav_pvp.webp?v=40" alt="" class="nav-emblem">
         <span class="nav-lbl">PvP</span>
       </button>
       <button class="nav-tab" data-nav="conquest" style="position:relative">
         <span id="nav-conquest-dot" class="upd-dot" style="display:none;top:1px;right:4px"></span>
-        <img src="ui/hub_boss.webp" alt="" class="nav-emblem">
+        <img src="ui/hub_boss.webp?v=40" alt="" class="nav-emblem">
         <span class="nav-lbl">CHINH PHỤC</span>
       </button>
       <button class="nav-tab" data-nav="plaza" style="position:relative">
         <span id="nav-plaza-dot" class="upd-dot" style="display:none;top:1px;right:4px"></span>
-        <img src="ui/nav_shop.webp" alt="" class="nav-emblem">
+        <img src="ui/nav_shop.webp?v=40" alt="" class="nav-emblem">
         <span class="nav-lbl">HỘI QUÁN</span>
       </button>
     </nav>
@@ -131,13 +131,15 @@
     <div id="toast"></div>
   </div>
 
-  <script src="data.js?v=37"></script>
-  <script src="art.js?v=37"></script>
-  <script src="audio.js?v=37"></script>
-  <script src="vfx.js?v=37"></script>
-  <script src="version.js?v=37"></script>
-  <script src="update.js?v=37"></script>
-  <script src="cloud.js?v=37"></script>
-  <script src="game.js?v=37"></script>
+  <script src="data.js?v=41"></script>
+  <script src="art.js?v=41"></script>
+  <script src="audio.js?v=41"></script>
+  <script src="vfx.js?v=41"></script>
+  <script src="version.js?v=41"></script>
+  <script src="update.js?v=41"></script>
+  <script src="cloud.js?v=41"></script>
+  <script src="game.js?v=41"></script>
+  <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
+  <script type="module" src="hero3d.js?v=41"></script>
 </body>
 </html>

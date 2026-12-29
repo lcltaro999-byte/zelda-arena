@@ -87,6 +87,7 @@ window.ZeldaCloud = (() => {
   }
 
   function getLastCloudArenaSave() {
+    try { const c = JSON.parse(localStorage.getItem(LAST_CLOUD_SAVE_KEY) || 'null'); if (!c || (c.season || 1) < 2) return null; } catch (e) { return null; }
     try { return JSON.parse(localStorage.getItem(LAST_CLOUD_SAVE_KEY) || 'null'); } catch (e) { return null; }
   }
 
@@ -305,7 +306,13 @@ window.ZeldaCloud = (() => {
     return Object.assign({}, base, { _arenaSave: arenaSave });
   }
 
+  // Bản lưu Arena của mùa cũ (trước khi reset toàn bộ) coi như không có. Giữ khớp với SEASON trong game.js
+  const ARENA_SEASON = 2;
   function extractArenaSave(cloudSave) {
+    const sv = extractArenaSaveRaw(cloudSave);
+    return sv && (sv.season || 1) >= ARENA_SEASON ? sv : null;
+  }
+  function extractArenaSaveRaw(cloudSave) {
     if (!cloudSave || typeof cloudSave !== 'object') return null;
     if (cloudSave._arenaSave && typeof cloudSave._arenaSave === 'object') return cloudSave._arenaSave;
     // Trường hợp hiếm nếu save gốc chính là Zelda Arena
